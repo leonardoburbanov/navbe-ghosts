@@ -60,7 +60,7 @@ export async function callAgent(cfg: AgentCfg, ctx: Ctx, secrets: string[]): Pro
     } catch {
       if (!cfg.replyPath) reply = text;
     }
-    return { status: res.status, reply, ms: Date.now() - t0, request, response: redact(text).slice(0, 20_000) };
+    return { status: res.status, reply, ms: Date.now() - t0, request, response: redact(text) };
   } catch (e) {
     const err = e as Error;
     const msg = err.name === "TimeoutError" ? "Tiempo de espera agotado" : err.message;

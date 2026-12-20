@@ -57,3 +57,24 @@ main.wide { max-width: 920px; }
 .pbar i.ok { background: var(--ok); } .pbar i.failed, .pbar i.error { background: var(--warm); } .pbar i.sending { background: var(--cyan); }
 pre { margin: 0; overflow: auto; max-height: 240px; font-size: 12px; color: var(--body); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .runs button { display: flex; gap: 10px; width: 100%; justify-content: space-between; text-align: left; }
+
+.turn-node { background: var(--surface); border: 1px solid var(--callline); border-radius: 10px; padding: 10px 14px; width: 240px; display: grid; gap: 4px; color: var(--ink); font-size: 13px; cursor: pointer; }
+.turn-node span { color: var(--body); overflow-wrap: anywhere; }
+.turn-node.sel { border-color: var(--soft); box-shadow: 0 0 0 3px var(--glow, rgba(72, 96, 200, 0.24)); }
+.editor { display: grid; gap: 12px; border: 1px solid var(--callline); background: var(--callout); border-radius: 12px; padding: 14px; }
+.editor-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 760px) { .editor-body { grid-template-columns: 1fr; } }
+.flow { height: 420px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.inspector { display: grid; gap: 10px; align-content: start; }
+.inspector h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.check-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.check-row input { min-width: 120px; padding: 8px 10px; }
+.check-row select { padding: 8px 10px; }
+.lanes { display: grid; gap: 6px; max-height: 360px; overflow: auto; }
+.lane { display: grid; grid-template-columns: 32px minmax(90px, 1.2fr) 2fr auto; gap: 12px; align-items: center; text-align: left; padding: 6px 12px; }
+.lane .pbar { min-width: 60px; }
+.lane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.react-flow__controls-button { background: var(--surface); border-color: var(--line); }
+.react-flow__controls-button svg { fill: var(--body); }
+.react-flow__controls-button:hover { background: var(--callout); }

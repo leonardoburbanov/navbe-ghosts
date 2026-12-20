@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Req } from "@nestjs/common";
 import {
-  createProject, db, enqueuePing, getAgent, getPing, getRun, listEnvironments, listProjects, listRuns,
+  cancelBatch, cancelRun, createProject, db, deleteSimulation, getBatch, startBatch, enqueuePing, getAgent, getPing, getRun, listEnvironments, listProjects, listRuns,
   listSimulations, saveAgent, saveEnvironment, saveSimulation, seedDemo, startRun, testAgent,
 } from "@navbe/core";
 import type { Request } from "express";
@@ -71,6 +71,34 @@ class ApiController {
   @Get("projects/:pid/runs")
   async runs(@Req() req: Request, @Param("pid", uuid) pid: string) {
     return listRuns(await requireUser(req), pid);
+  }
+
+  @Delete("projects/:pid/simulations/:sid")
+  async removeSimulation(@Req() req: Request, @Param("pid", uuid) pid: string, @Param("sid", uuid) sid: string) {
+    await deleteSimulation(await requireUser(req), pid, sid);
+    return { ok: true };
+  }
+
+  @Post("projects/:pid/batches")
+  async batch(@Req() req: Request, @Param("pid", uuid) pid: string, @Body() body: Json) {
+    return startBatch(await requireUser(req), pid, body ?? {});
+  }
+
+  @Get("projects/:pid/batches/:bid")
+  async oneBatch(@Req() req: Request, @Param("pid", uuid) pid: string, @Param("bid", uuid) bid: string) {
+    return getBatch(await requireUser(req), pid, bid);
+  }
+
+  @Post("projects/:pid/batches/:bid/cancel")
+  async stopBatch(@Req() req: Request, @Param("pid", uuid) pid: string, @Param("bid", uuid) bid: string) {
+    await cancelBatch(await requireUser(req), pid, bid);
+    return { ok: true };
+  }
+
+  @Post("runs/:rid/cancel")
+  async stopRun(@Req() req: Request, @Param("rid", uuid) rid: string) {
+    await cancelRun(await requireUser(req), rid);
+    return { ok: true };
   }
 
   @Post("simulations/:sid/runs")

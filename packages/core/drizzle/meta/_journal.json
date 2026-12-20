@@ -15,6 +15,13 @@
       "when": 1797799768625,
       "tag": "0001_next_bucky",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797805053091,
+      "tag": "0002_soft_rattler",
+      "breakpoints": true
     }
   ]
 }

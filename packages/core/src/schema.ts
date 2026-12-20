@@ -1,5 +1,5 @@
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { AgentCfg } from "./types.js";
+import type { AgentCfg, TurnSpec } from "./types.js";
 
 const created = () => timestamp("created_at").notNull().defaultNow();
 const updated = () => timestamp("updated_at").notNull().defaultNow();
@@ -146,7 +146,7 @@ export const simulation = pgTable("simulation", {
   id: uuid("id").primaryKey().defaultRandom(),
   projectId: uuid("project_id").notNull().references(() => project.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  turns: jsonb("turns").$type<string[]>().notNull(),
+  turns: jsonb("turns").$type<(string | TurnSpec)[]>().notNull(),
   createdAt: created(),
 });
 
@@ -160,15 +160,16 @@ export const run = pgTable(
     simulationName: text("simulation_name").notNull(),
     environmentName: text("environment_name").notNull(),
     status: text("status").notNull().default("queued"), // queued|running|passed|failed|error
+    batchId: uuid("batch_id"),
     customerId: text("customer_id").notNull(),
     agent: jsonb("agent").$type<AgentCfg>().notNull(), // snapshot
-    turns: jsonb("turns").$type<string[]>().notNull(), // snapshot
+    turns: jsonb("turns").$type<(string | TurnSpec)[]>().notNull(), // snapshot
     error: text("error"),
     createdAt: created(),
     startedAt: timestamp("started_at"),
     finishedAt: timestamp("finished_at"),
   },
-  (t) => [index("run_project_idx").on(t.projectId, t.createdAt)],
+  (t) => [index("run_project_idx").on(t.projectId, t.createdAt), index("run_batch_idx").on(t.batchId)],
 );
 
 export const runTurn = pgTable(

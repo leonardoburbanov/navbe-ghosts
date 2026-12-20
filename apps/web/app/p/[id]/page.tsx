@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, parseLines, post } from "../../api-client";
+import { Ghost, moodFor } from "../../ghost";
+import { Lanes } from "./lanes";
+import { SimEditor, type Draft } from "./sim-editor";
+import { finished, type Env, type RunFull, type RunRow, type Sim } from "./types";
 
-type Env = { id: string; name: string; variables: Record<string, string>; secretNames: string[]; isProduction: boolean };
-type Sim = { id: string; name: string; turns: string[] };
-type RunRow = { id: string; simulationName: string; environmentName: string; status: string };
-type Turn = { idx: number; userText: string; status: string; reply: string | null; httpStatus: number | null; latencyMs: number | null; failures: string[]; error: string | null; request: string | null; response: string | null };
-type RunFull = RunRow & { turns: string[]; customerId: string; error: string | null; done: Turn[] };
 type TestResult = { status?: number; reply?: string; ms: number; request: string; response?: string; error?: string };
 
 const form = (e: FormEvent<HTMLFormElement>) => {
@@ -17,6 +16,7 @@ const form = (e: FormEvent<HTMLFormElement>) => {
   return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
 };
 const DEFAULT_AGENT = { method: "POST", url: "{{env.AGENT_URL}}", replyPath: "reply", headers: { "Content-Type": "application/json", Authorization: "Bearer {{env.AGENT_TOKEN}}" }, body: { customer_id: "{{run.customer_id}}", message: "{{turn.text}}" } };
+const NEW_SIM: Draft = { name: "", turns: [{ text: "", checks: [] }] };
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -29,6 +29,11 @@ export default function ProjectPage() {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [test, setTest] = useState<TestResult | null>(null);
+  const [editing, setEditing] = useState<Draft | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [reps, setReps] = useState(1);
+  const [batchId, setBatchId] = useState("");
+  const [filter, setFilter] = useState({ status: "", sim: "" });
 
   const guard = (task: () => Promise<unknown>) => {
     setError("");
@@ -49,20 +54,16 @@ export default function ProjectPage() {
 
   useEffect(() => { guard(load); }, [load]);
 
-  // Live view: poll the open run every second until it finishes.
+  // Chat of an open run: refreshed every second until it finishes.
   const openId = open?.id;
-  const running = open && (open.status === "queued" || open.status === "running");
+  const live = open && !finished(open.status);
   useEffect(() => {
-    if (!openId || !running) return;
-    const t = setInterval(() => {
-      call<RunFull>(`/api/runs/${openId}`).then((r) => {
-        setOpen(r);
-        if (r.status !== "queued" && r.status !== "running") guard(load);
-      }).catch(() => {});
-    }, 1000);
+    if (!openId || !live) return;
+    const t = setInterval(() => call<RunFull>(`/api/runs/${openId}`).then(setOpen).catch(() => {}), 1000);
     return () => clearInterval(t);
-  }, [openId, running, load]);
+  }, [openId, live]);
 
+  const openRun = (runId: string) => guard(async () => setOpen(await call<RunFull>(`/api/runs/${runId}`)));
   const seed = () => guard(async () => { await post(`/api/projects/${id}/seed-demo`); await load(); setNote("Demo creada: ambiente, agente y una simulación."); });
 
   const addEnv = (e: FormEvent<HTMLFormElement>) => {
@@ -89,23 +90,32 @@ export default function ProjectPage() {
     guard(async () => { setTest(null); setTest(await post<TestResult>(`/api/projects/${id}/agent/test`, { agent: agentPayload(f), environmentId: envId, text: t.text })); });
   };
 
-  const addSim = (e: FormEvent<HTMLFormElement>) => {
-    const f = form(e); const el = e.currentTarget;
-    guard(async () => {
-      await post(`/api/projects/${id}/simulations`, { name: f.name, turns: f.turns.split("\n").map((t) => t.trim()).filter(Boolean) });
-      el.reset(); await load();
-    });
-  };
-
-  const runSim = (sim: Sim) => guard(async () => {
-    const env = envs.find((x) => x.id === envId);
-    if (!env) throw new Error("Crea un ambiente primero");
-    const confirmProduction = env.isProduction ? window.confirm(`"${env.name}" es un ambiente de producción. ¿Correr de todos modos?`) : false;
-    if (env.isProduction && !confirmProduction) return;
-    const r = await post<RunRow>(`/api/simulations/${sim.id}/runs`, { environmentId: envId, confirmProduction });
-    setOpen(await call<RunFull>(`/api/runs/${r.id}`));
+  const saveSim = () => guard(async () => {
+    if (!editing) return;
+    const saved = await post<Sim>(`/api/projects/${id}/simulations`, editing);
+    setEditing({ id: saved.id, name: saved.name, turns: saved.turns });
+    setNote("Simulación guardada.");
     await load();
   });
+  const removeSim = () => guard(async () => {
+    if (!editing?.id) return;
+    await call(`/api/projects/${id}/simulations/${editing.id}`, { method: "DELETE" });
+    setEditing(null); setPicked((p) => p.filter((x) => x !== editing.id)); await load();
+  });
+
+  const runBatch = () => guard(async () => {
+    const env = envs.find((x) => x.id === envId);
+    if (!env) throw new Error("Crea un ambiente primero");
+    const ids = picked.length ? picked : sims.slice(0, 1).map((s) => s.id);
+    const confirmProduction = env.isProduction ? window.confirm(`"${env.name}" es un ambiente de producción. ¿Correr ${ids.length * reps} corridas de todos modos?`) : false;
+    if (env.isProduction && !confirmProduction) return;
+    const r = await post<{ batchId: string }>(`/api/projects/${id}/batches`, { simulationIds: ids, environmentId: envId, repetitions: reps, confirmProduction });
+    setBatchId(r.batchId); setOpen(null);
+  });
+
+  const visible = runs.filter((r) => (!filter.status || r.status === filter.status) && (!filter.sim || r.simulationName === filter.sim));
+  const total = (s: string) => runs.filter((r) => r.status === s).length;
+  const toRun = (picked.length || (sims.length ? 1 : 0)) * reps;
 
   return (
     <main className="wide">
@@ -160,52 +170,73 @@ export default function ProjectPage() {
             <p className={test.error || !test.status || test.status >= 300 ? "error" : "ok"}>{test.error ?? `HTTP ${test.status} · ${test.ms} ms`}</p>
             {test.reply && <div className="msg agent" style={{ justifySelf: "start" }}><div className="bubble">{test.reply}</div></div>}
             <details><summary>Petición enviada (secretos ocultos)</summary><pre>{test.request}</pre></details>
-            {test.response && <details><summary>Respuesta</summary><pre>{test.response}</pre></details>}
+            {test.response && <details><summary>Respuesta</summary><pre>{test.response.slice(0, 20000)}</pre></details>}
           </div>
         )}
       </section>
 
       <section>
         <h2>Simulaciones</h2>
-        <div className="row"><span>Correr en</span>
-          <select value={envId} onChange={(e) => setEnvId(e.target.value)} aria-label="Ambiente para correr">{envs.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
         <ul>{sims.map((s) => (
-          <li key={s.id} className="row"><b>{s.name}</b><span className="mono">{s.turns.length} turnos</span><button onClick={() => runSim(s)}>Correr</button></li>
+          <li key={s.id} className="row">
+            <label className="check"><input type="checkbox" checked={picked.includes(s.id)} onChange={(e) => setPicked((p) => e.target.checked ? [...p, s.id] : p.filter((x) => x !== s.id))} /> <b>{s.name}</b></label>
+            <span className="mono">{s.turns.length} turnos · {s.turns.reduce((n, t) => n + t.checks.length, 0)} verificaciones</span>
+            <button onClick={() => setEditing({ id: s.id, name: s.name, turns: s.turns })}>Editar</button>
+          </li>
         ))}</ul>
-        <form onSubmit={addSim}>
-          <input name="name" required maxLength={80} placeholder="Nombre de la simulación" aria-label="Nombre" />
-          <label style={{ flex: 1, minWidth: "100%" }}>Turnos del cliente (uno por línea)<textarea name="turns" required rows={4} placeholder={"Hola, busco un auto\nCuánto cuesta?"} /></label>
-          <button>Crear simulación</button>
-        </form>
+        <div className="row"><button onClick={() => setEditing(NEW_SIM)}>+ Nueva simulación</button></div>
+        {editing && <SimEditor draft={editing} onChange={setEditing} onSave={saveSim} onDelete={editing.id ? removeSim : undefined} onClose={() => setEditing(null)} />}
+        <div className="row">
+          <span>Correr en</span>
+          <select value={envId} onChange={(e) => setEnvId(e.target.value)} aria-label="Ambiente para correr">{envs.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
+          <label className="check">Repeticiones <input type="number" min={1} max={20} value={reps} onChange={(e) => setReps(Math.max(1, Math.min(20, Number(e.target.value) || 1)))} style={{ width: 70, flex: "none" }} aria-label="Repeticiones" /></label>
+          <button className="primary" disabled={!sims.length || !envs.length || toRun > 50} onClick={runBatch}>Correr lote ({toRun} {toRun === 1 ? "corrida" : "corridas"})</button>
+        </div>
+        <p className="mono">Marca simulaciones para correrlas juntas; sin marcar corre la primera. Cada corrida usa su propio cliente. Máximo 50 por lote.</p>
       </section>
 
+      {batchId && <Lanes key={batchId} projectId={id} batchId={batchId} onOpen={openRun} onDone={() => guard(load)} />}
+      {open && <Chat run={open} projectId={id} />}
+
       <section className="runs">
-        <h2>Corridas</h2>
-        {!runs.length && <p>Aún no hay corridas.</p>}
-        {runs.map((r) => (
-          <button key={r.id} onClick={() => guard(async () => setOpen(await call<RunFull>(`/api/runs/${r.id}`)))} aria-pressed={open?.id === r.id}>
-            <span>{r.simulationName} · {r.environmentName}</span><span className={`badge ${r.status}`}>{r.status}</span>
+        <h2>Historial</h2>
+        <div className="score">
+          <span className="badge passed">{total("passed")} pasaron</span><span className="badge failed">{total("failed")} fallaron</span>
+          <span className="badge error">{total("error")} con error</span>
+          <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value })} aria-label="Filtrar por estado">
+            <option value="">Todos los estados</option>{["passed", "failed", "error", "canceled", "running", "queued"].map((s) => <option key={s}>{s}</option>)}
+          </select>
+          <select value={filter.sim} onChange={(e) => setFilter({ ...filter, sim: e.target.value })} aria-label="Filtrar por simulación">
+            <option value="">Todas las simulaciones</option>{[...new Set(runs.map((r) => r.simulationName))].map((s) => <option key={s}>{s}</option>)}
+          </select>
+        </div>
+        {!visible.length && <p>No hay corridas con ese filtro.</p>}
+        {visible.map((r) => (
+          <button key={r.id} onClick={() => openRun(r.id)} aria-pressed={open?.id === r.id}>
+            <span>{r.simulationName} · {r.environmentName} · {new Date(r.createdAt).toLocaleString("es")}</span><span className={`badge ${r.status}`}>{r.status}</span>
           </button>
         ))}
       </section>
-
-      {open && <Chat run={open} />}
     </main>
   );
 }
 
-function Chat({ run }: { run: RunFull }) {
+function Chat({ run, projectId }: { run: RunFull; projectId: string }) {
   return (
     <section>
-      <div className="row"><h2>{run.simulationName}</h2><span className={`badge ${run.status}`}>{run.status}</span><span className="mono">cliente {run.customerId}</span></div>
+      <div className="row">
+        <Ghost mood={moodFor(run.status)} size={44} label={run.status} />
+        <h2>{run.simulationName}</h2><span className={`badge ${run.status}`}>{run.status}</span><span className="mono">cliente {run.customerId}</span>
+        {!finished(run.status) && <button onClick={() => post(`/api/runs/${run.id}/cancel`)}>Cancelar</button>}
+      </div>
       <div className="pbar" aria-label="Progreso">{run.turns.map((_, i) => <i key={i} className={run.done.find((t) => t.idx === i)?.status} />)}</div>
       {run.error && <p className="error">{run.error}</p>}
       <div className="chat" aria-live="polite">
-        {run.turns.map((text, i) => {
+        {run.turns.map((turn, i) => {
           const t = run.done.find((x) => x.idx === i);
           return (
             <div key={i} style={{ display: "grid", gap: 10 }}>
-              <div className="msg ghost"><div className="bubble">{text}</div></div>
+              <div className="msg ghost"><div className="bubble">{turn.text}</div></div>
               {t && (
                 <div className="msg agent">
                   {t.reply ? <div className="bubble">{t.reply}</div> : t.status === "sending" || t.status === "sent" ? <div className="bubble">…</div> : null}
@@ -216,7 +247,7 @@ function Chat({ run }: { run: RunFull }) {
                     {t.failures.map((f) => <span key={f} className="badge failed">{f}</span>)}
                     {t.error && <span className="badge error">{t.error}</span>}
                   </div>
-                  {t.request && <details><summary className="meta">Detalle</summary><pre>{t.request}</pre>{t.response && <pre>{t.response}</pre>}</details>}
+                  {t.request && <details><summary className="meta">Detalle</summary><pre>{t.request}</pre>{t.response && <pre>{t.response.slice(0, 20000)}</pre>}</details>}
                 </div>
               )}
             </div>

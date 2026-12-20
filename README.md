@@ -20,3 +20,8 @@ One project, three services (`vercel.json`). Set `DATABASE_URL`, `BETTER_AUTH_UR
 `BETTER_AUTH_SECRET`, `ALLOWED_EMAILS`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`,
 and run `pnpm db:migrate` against the production database.
 The GitHub OAuth callback is `<BETTER_AUTH_URL>/api/auth/callback/github`.
+
+## Local limits
+
+The embedded Postgres (PGlite) resets connections when many runs hit it at once from web and api.
+For big local batches use a real Postgres in `DATABASE_URL`; production uses Neon.
