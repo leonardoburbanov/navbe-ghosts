@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "apps/web",
+      "buildCommand": "pnpm --filter @navbe/core build && next build",
+      "functions": {
+        "app/queues/pings/route.ts": { "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "pings" }] }
+      }
+    },
+    "api": { "root": "apps/api", "entrypoint": "dist/main.js", "buildCommand": "pnpm --filter @navbe/core build && pnpm --filter @navbe/core db:migrate && pnpm --filter @navbe/api build" },
+    "mcp": { "root": "apps/mcp", "entrypoint": "dist/main.js" }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/mcp", "destination": { "service": "mcp" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "db", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev-db.mjs"], "port": 5433 },
+    { "name": "api", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@navbe/api", "dev"], "port": 3001 },
+    { "name": "mcp", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@navbe/mcp", "dev"], "port": 3002 },
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@navbe/web", "dev"], "port": 3000 }
+  ]
+}
