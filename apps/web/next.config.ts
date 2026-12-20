@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
+
 const config: NextConfig = {
   // On Vercel these paths are routed by vercel.json. Locally Next proxies them.
   async rewrites() {

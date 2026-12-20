@@ -1,4 +1,5 @@
-import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import type { AgentCfg } from "./types.js";
 
 const created = () => timestamp("created_at").notNull().defaultNow();
 const updated = () => timestamp("updated_at").notNull().defaultNow();
@@ -113,3 +114,92 @@ export const queuePing = pgTable("queue_ping", {
   createdAt: created(),
   consumedAt: timestamp("consumed_at"),
 });
+
+// E1: environments, agent, simulations and runs.
+export const environment = pgTable(
+  "environment",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").notNull().references(() => project.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    variables: jsonb("variables").$type<Record<string, string>>().notNull().default({}),
+    secrets: jsonb("secrets").$type<Record<string, string>>().notNull().default({}), // AES-256-GCM
+    isProduction: boolean("is_production").notNull().default(false),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("environment_project_name_idx").on(t.projectId, t.name)],
+);
+
+export const agent = pgTable("agent", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull().unique().references(() => project.id, { onDelete: "cascade" }),
+  method: text("method").notNull().default("POST"),
+  url: text("url").notNull(),
+  headers: jsonb("headers").$type<Record<string, string>>().notNull().default({}),
+  body: jsonb("body").$type<unknown>(),
+  replyPath: text("reply_path").notNull().default("reply"),
+  timeoutMs: integer("timeout_ms").notNull().default(20000),
+  updatedAt: updated(),
+});
+
+export const simulation = pgTable("simulation", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull().references(() => project.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  turns: jsonb("turns").$type<string[]>().notNull(),
+  createdAt: created(),
+});
+
+export const run = pgTable(
+  "run",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").notNull().references(() => project.id, { onDelete: "cascade" }),
+    simulationId: uuid("simulation_id").references(() => simulation.id, { onDelete: "set null" }),
+    environmentId: uuid("environment_id").references(() => environment.id, { onDelete: "set null" }),
+    simulationName: text("simulation_name").notNull(),
+    environmentName: text("environment_name").notNull(),
+    status: text("status").notNull().default("queued"), // queued|running|passed|failed|error
+    customerId: text("customer_id").notNull(),
+    agent: jsonb("agent").$type<AgentCfg>().notNull(), // snapshot
+    turns: jsonb("turns").$type<string[]>().notNull(), // snapshot
+    error: text("error"),
+    createdAt: created(),
+    startedAt: timestamp("started_at"),
+    finishedAt: timestamp("finished_at"),
+  },
+  (t) => [index("run_project_idx").on(t.projectId, t.createdAt)],
+);
+
+export const runTurn = pgTable(
+  "run_turn",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id").notNull().references(() => run.id, { onDelete: "cascade" }),
+    idx: integer("idx").notNull(),
+    userText: text("user_text").notNull(),
+    status: text("status").notNull().default("sending"), // sending|sent|ok|failed|error
+    httpStatus: integer("http_status"),
+    reply: text("reply"),
+    latencyMs: integer("latency_ms"),
+    request: text("request"), // secrets redacted
+    response: text("response"), // secrets redacted, truncated
+    failures: jsonb("failures").$type<string[]>().notNull().default([]),
+    error: text("error"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("run_turn_run_idx").on(t.runId, t.idx)],
+);
+
+// Memory of the built-in demo agent, keyed by the run's customer id.
+export const demoMessage = pgTable(
+  "demo_message",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerId: text("customer_id").notNull(),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    createdAt: created(),
+  },
+  (t) => [index("demo_message_customer_idx").on(t.customerId, t.createdAt)],
+);

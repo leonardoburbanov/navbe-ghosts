@@ -2,16 +2,11 @@
 
 import { organizationClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { call, post } from "./api-client";
 
 const authClient = createAuthClient({ plugins: [organizationClient()] });
-
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json" } });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.message ?? `Error ${res.status}`);
-  return body as T;
-}
 
 const field = (e: FormEvent<HTMLFormElement>, name: string) => {
   e.preventDefault();
@@ -94,7 +89,7 @@ function Dashboard({ email }: { email: string }) {
     const name = field(e, "name");
     const form = e.currentTarget;
     run(async () => {
-      const created = await call<Project>(`/api/orgs/${orgId}/projects`, { method: "POST", body: JSON.stringify({ name }) });
+      const created = await post<Project>(`/api/orgs/${orgId}/projects`, { name });
       setProjects((list) => [...list, created]);
       form.reset();
     });
@@ -103,7 +98,7 @@ function Dashboard({ email }: { email: string }) {
   function testQueue() {
     run(async () => {
       setPing("Enviando…");
-      const { id } = await call<{ id: string }>("/api/queue-ping", { method: "POST" });
+      const { id } = await post<{ id: string }>("/api/queue-ping");
       for (let i = 0; i < 20; i++) {
         await new Promise((r) => setTimeout(r, 500));
         const row = await call<{ consumedAt: string | null }>(`/api/queue-ping/${id}`);
@@ -136,7 +131,7 @@ function Dashboard({ email }: { email: string }) {
       {orgId && (
         <section>
           <h2>Proyectos</h2>
-          <ul>{projects.map((p) => <li key={p.id}>{p.name}</li>)}</ul>
+          <ul>{projects.map((p) => <li key={p.id}><Link href={`/p/${p.id}`}>{p.name}</Link></li>)}</ul>
           <form onSubmit={addProject}>
             <input name="name" aria-label="Nuevo proyecto" placeholder="Nuevo proyecto" required maxLength={80} />
             <button>Crear proyecto</button>

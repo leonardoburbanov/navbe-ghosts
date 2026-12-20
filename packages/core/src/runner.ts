@@ -1,0 +1,79 @@
+import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
+import { and, eq } from "drizzle-orm";
+import { decrypt } from "./crypto.js";
+import { db } from "./db.js";
+import { callAgent } from "./http.js";
+import { environment, run, runTurn } from "./schema.js";
+
+let saver: PostgresSaver | undefined;
+const checkpoints = () => (saver ??= PostgresSaver.fromConnString(process.env.DATABASE_URL!));
+export const setupCheckpoints = () => checkpoints().setup();
+
+const State = Annotation.Root({ idx: Annotation<number>(), stop: Annotation<boolean>() });
+
+const where = (runId: string, idx: number) => and(eq(runTurn.runId, runId), eq(runTurn.idx, idx));
+
+/**
+ * Runs one conversation: sendTurn → checkTurn → (next turn | end).
+ * Safe against duplicate deliveries: only one worker can claim a queued run, and a turn
+ * that was marked `sending` is never sent twice.
+ */
+export async function executeRun(runId: string) {
+  const [r] = await db().update(run).set({ status: "running", startedAt: new Date() }).where(and(eq(run.id, runId), eq(run.status, "queued"))).returning();
+  if (!r) return;
+  try {
+    const [env] = r.environmentId ? await db().select().from(environment).where(eq(environment.id, r.environmentId)) : [];
+    if (!env) throw new Error("El ambiente ya no existe");
+    const secrets = Object.fromEntries(Object.entries(env.secrets).map(([k, v]) => [k, decrypt(v)]));
+    const ctx = { env: { ...env.variables, ...secrets }, run: { customer_id: r.customerId } };
+
+    const sendTurn = async (s: typeof State.State) => {
+      const text = r.turns[s.idx]!;
+      const [row] = await db().insert(runTurn).values({ runId, idx: s.idx, userText: text }).onConflictDoNothing().returning();
+      if (!row) {
+        const [old] = await db().select().from(runTurn).where(where(runId, s.idx));
+        if (old?.status === "sending")
+          await db().update(runTurn).set({ status: "error", error: "El turno ya se había enviado y no se reenvía para no duplicar acciones." }).where(where(runId, s.idx));
+        return {};
+      }
+      const res = await callAgent(r.agent, { ...ctx, turn: { text } }, Object.values(secrets));
+      await db().update(runTurn).set({
+        status: res.error ? "error" : "sent", httpStatus: res.status, reply: res.reply, latencyMs: res.ms,
+        request: res.request, response: res.response, error: res.error,
+      }).where(where(runId, s.idx));
+      return {};
+    };
+
+    const checkTurn = async (s: typeof State.State) => {
+      const [t] = await db().select().from(runTurn).where(where(runId, s.idx));
+      let status = t!.status;
+      if (status === "sent") {
+        const failures: string[] = [];
+        if (!t!.httpStatus || t!.httpStatus < 200 || t!.httpStatus > 299) failures.push(`HTTP ${t!.httpStatus}`);
+        if (!t!.reply?.trim()) failures.push("Respuesta vacía");
+        status = failures.length ? "failed" : "ok";
+        await db().update(runTurn).set({ status, failures }).where(where(runId, s.idx));
+      }
+      const next = s.idx + 1;
+      return { idx: next, stop: status === "error" || next >= r.turns.length };
+    };
+
+    // ponytail: whole conversation in one invocation. Resume per turn (interruptAfter) when runs exceed the function limit.
+    const graph = new StateGraph(State)
+      .addNode("sendTurn", sendTurn)
+      .addNode("checkTurn", checkTurn)
+      .addEdge(START, "sendTurn")
+      .addEdge("sendTurn", "checkTurn")
+      .addConditionalEdges("checkTurn", (s) => (s.stop ? END : "sendTurn"))
+      .compile({ checkpointer: checkpoints() });
+    await graph.invoke({ idx: 0, stop: false }, { configurable: { thread_id: runId }, recursionLimit: r.turns.length * 2 + 10 });
+
+    const turns = await db().select().from(runTurn).where(eq(runTurn.runId, runId));
+    const failedTurn = turns.find((t) => t.status === "error");
+    const status = failedTurn ? "error" : turns.some((t) => t.status === "failed") ? "failed" : "passed";
+    await db().update(run).set({ status, error: failedTurn?.error ?? null, finishedAt: new Date() }).where(eq(run.id, runId));
+  } catch (e) {
+    await db().update(run).set({ status: "error", error: (e as Error).message.slice(0, 500), finishedAt: new Date() }).where(eq(run.id, runId));
+  }
+}

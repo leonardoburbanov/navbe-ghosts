@@ -1,7 +1,13 @@
-import { Body, Controller, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Req } from "@nestjs/common";
-import { createProject, db, enqueuePing, getPing, listProjects } from "@navbe/core";
+import { Body, Controller, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Req } from "@nestjs/common";
+import {
+  createProject, db, enqueuePing, getAgent, getPing, getRun, listEnvironments, listProjects, listRuns,
+  listSimulations, saveAgent, saveEnvironment, saveSimulation, seedDemo, startRun, testAgent,
+} from "@navbe/core";
 import type { Request } from "express";
 import { requireUser } from "./session.js";
+
+const uuid = new ParseUUIDPipe();
+type Json = Record<string, unknown>;
 
 @Controller("api")
 class ApiController {
@@ -21,13 +27,69 @@ class ApiController {
     return createProject(await requireUser(req), orgId, body?.name);
   }
 
+  @Get("projects/:pid/environments")
+  async environments(@Req() req: Request, @Param("pid", uuid) pid: string) {
+    return listEnvironments(await requireUser(req), pid);
+  }
+
+  @Post("projects/:pid/environments")
+  async addEnvironment(@Req() req: Request, @Param("pid", uuid) pid: string, @Body() body: Json) {
+    return saveEnvironment(await requireUser(req), pid, body ?? {});
+  }
+
+  @Get("projects/:pid/agent")
+  async agent(@Req() req: Request, @Param("pid", uuid) pid: string) {
+    return (await getAgent(await requireUser(req), pid)) ?? {};
+  }
+
+  @Put("projects/:pid/agent")
+  async putAgent(@Req() req: Request, @Param("pid", uuid) pid: string, @Body() body: Json) {
+    return saveAgent(await requireUser(req), pid, body ?? {});
+  }
+
+  @Post("projects/:pid/agent/test")
+  async test(@Req() req: Request, @Param("pid", uuid) pid: string, @Body() body: Json) {
+    return testAgent(await requireUser(req), pid, body ?? {});
+  }
+
+  @Get("projects/:pid/simulations")
+  async simulations(@Req() req: Request, @Param("pid", uuid) pid: string) {
+    return listSimulations(await requireUser(req), pid);
+  }
+
+  @Post("projects/:pid/simulations")
+  async addSimulation(@Req() req: Request, @Param("pid", uuid) pid: string, @Body() body: Json) {
+    return saveSimulation(await requireUser(req), pid, body ?? {});
+  }
+
+  @Post("projects/:pid/seed-demo")
+  async demo(@Req() req: Request, @Param("pid", uuid) pid: string) {
+    await seedDemo(await requireUser(req), pid);
+    return { ok: true };
+  }
+
+  @Get("projects/:pid/runs")
+  async runs(@Req() req: Request, @Param("pid", uuid) pid: string) {
+    return listRuns(await requireUser(req), pid);
+  }
+
+  @Post("simulations/:sid/runs")
+  async run(@Req() req: Request, @Param("sid", uuid) sid: string, @Body() body: Json) {
+    return startRun(await requireUser(req), sid, body ?? {});
+  }
+
+  @Get("runs/:rid")
+  async oneRun(@Req() req: Request, @Param("rid", uuid) rid: string) {
+    return getRun(await requireUser(req), rid);
+  }
+
   @Post("queue-ping")
   async ping(@Req() req: Request) {
     return enqueuePing(await requireUser(req));
   }
 
   @Get("queue-ping/:id")
-  async pingStatus(@Req() req: Request, @Param("id", new ParseUUIDPipe()) id: string) {
+  async pingStatus(@Req() req: Request, @Param("id", uuid) id: string) {
     const row = await getPing(await requireUser(req), id);
     if (!row) throw new NotFoundException();
     return row;

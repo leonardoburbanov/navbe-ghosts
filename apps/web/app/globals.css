@@ -28,3 +28,32 @@ button:disabled { opacity: 0.6; cursor: progress; }
 .error { color: var(--warm); margin: 0; }
 .ok { color: var(--ok); margin: 0; }
 .mono { font-family: var(--f-mono), monospace; font-size: 13px; color: var(--muted); }
+
+a { color: var(--soft); }
+textarea, select { font: inherit; background: var(--surface-2); color: var(--ink); border: 1px solid var(--callline); border-radius: 8px; padding: 10px 14px; width: 100%; }
+textarea { font-family: var(--f-mono), monospace; font-size: 13px; resize: vertical; }
+select { width: auto; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+label.check { display: flex; align-items: center; gap: 8px; }
+label.check input { flex: none; }
+main.wide { max-width: 920px; }
+.grid2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+.badge { font-family: var(--f-mono), monospace; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.badge.passed, .badge.ok { color: var(--ok); border-color: var(--ok); }
+.badge.failed, .badge.error { color: var(--warm); border-color: var(--warm); }
+.badge.running, .badge.queued, .badge.sending { color: var(--cyan); border-color: var(--cyan); }
+.chat { display: grid; gap: 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.msg { display: grid; gap: 4px; max-width: 80%; }
+.msg.ghost { justify-self: start; }
+.msg.agent { justify-self: end; }
+.bubble { padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.ghost .bubble { background: #1a1f2e; color: var(--ink); border-bottom-left-radius: 4px; }
+.msg.agent .bubble { background: #eef1f6; color: #16191e; border-bottom-right-radius: 4px; }
+.meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.msg.agent .meta { justify-content: flex-end; }
+.pbar { display: flex; gap: 3px; }
+.pbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.pbar i.ok { background: var(--ok); } .pbar i.failed, .pbar i.error { background: var(--warm); } .pbar i.sending { background: var(--cyan); }
+pre { margin: 0; overflow: auto; max-height: 240px; font-size: 12px; color: var(--body); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.runs button { display: flex; gap: 10px; width: 100%; justify-content: space-between; text-align: left; }

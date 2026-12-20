@@ -30,3 +30,13 @@ export async function getPing(userId: string, pingId: string) {
     .where(and(eq(queuePing.id, pingId), eq(queuePing.userId, userId)));
   return row;
 }
+
+export const RUN_TOPIC = "runs";
+export type RunMessage = { runId: string };
+
+export async function enqueueRun(runId: string) {
+  if (process.env.VERCEL) return void (await send(RUN_TOPIC, { runId }, { idempotencyKey: runId }));
+  // Local mode: execute in this process.
+  const { executeRun } = await import("@navbe/core/runner");
+  setImmediate(() => void executeRun(runId).catch(console.error));
+}
