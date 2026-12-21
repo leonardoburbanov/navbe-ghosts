@@ -28,3 +28,13 @@ export async function createProject(userId: string, organizationId: string, name
   if (!row) throw new InvalidInputError("Ya existe un proyecto con ese nombre");
   return row;
 }
+
+/** Every project the user can reach, across organizations (for the MCP). */
+export async function listUserProjects(userId: string) {
+  return db()
+    .select({ id: project.id, name: project.name, organizationId: project.organizationId })
+    .from(project)
+    .innerJoin(member, eq(member.organizationId, project.organizationId))
+    .where(eq(member.userId, userId))
+    .orderBy(asc(project.createdAt));
+}

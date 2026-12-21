@@ -30,12 +30,19 @@
     },
     "mcp": {
       "root": "apps/mcp",
-      "entrypoint": "dist/main.js"
+      "entrypoint": "dist/main.js",
+      "buildCommand": "pnpm --filter @navbe/core build && pnpm --filter @navbe/mcp build"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/.well-known/(.*)",
       "destination": {
         "service": "api"
       }

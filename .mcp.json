@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "navbe-ghost": { "type": "http", "url": "https://navbe-ghost.vercel.app/mcp" }
+  }
+}

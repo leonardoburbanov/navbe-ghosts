@@ -10,3 +10,4 @@ dist/
 next-env.d.ts
 
 .vercel
+apps/mcp/src/ui/run-html.ts

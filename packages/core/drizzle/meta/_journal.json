@@ -22,6 +22,13 @@
       "when": 1797805053091,
       "tag": "0002_soft_rattler",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797816052092,
+      "tag": "0003_military_pet_avengers",
+      "breakpoints": true
     }
   ]
 }

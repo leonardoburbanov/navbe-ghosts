@@ -1,7 +1,10 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
-import { organization } from "better-auth/plugins";
+import { jwt, organization } from "better-auth/plugins";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp } from "@better-auth/mcp";
 import { db } from "./db.js";
 import * as schema from "./schema.js";
 
@@ -9,12 +12,16 @@ export function isAllowedEmail(email: string, list = process.env.ALLOWED_EMAILS 
   return list.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean).includes(email.toLowerCase());
 }
 
-function create() {
+export const baseUrl = () => process.env.BETTER_AUTH_URL ?? `https://${process.env.VERCEL_URL}`;
+export const mcpResource = () => `${baseUrl()}/mcp`;
+
+export function create() {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("BETTER_AUTH_SECRET is not set");
   return betterAuth({
     secret,
-    baseURL: process.env.BETTER_AUTH_URL ?? `https://${process.env.VERCEL_URL}`,
+    baseURL: baseUrl(),
+    disabledPaths: ["/token"],
     database: drizzleAdapter(db(), { provider: "pg", schema }),
     // Password login exists only for local development.
     emailAndPassword: { enabled: process.env.ENABLE_PASSWORD_LOGIN === "1" && !process.env.VERCEL },
@@ -30,7 +37,22 @@ function create() {
         },
       },
     },
-    plugins: [organization()],
+    plugins: [
+      organization(),
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: "/sign-in",
+        consentPage: "/consent",
+        resource: mcpResource(),
+        scopes: ["openid", "profile", "offline_access", "mcp:tools"],
+        // Claude.ai and Claude Code register through CIMD or DCR; the allow-list still gates who can consent.
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: "infer",
+        clientRegistrationDefaultScopes: ["mcp:tools", "offline_access"],
+      }),
+      cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+    ],
   });
 }
 

@@ -8,6 +8,7 @@
     "start": "next start -p 3000"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "1.7.31",
     "@navbe/core": "workspace:*",
     "@next/env": "^16.5.3",
     "@vercel/queue": "^0.12.1",

@@ -1,0 +1,9 @@
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;padding:14px;background:#060709;color:#b4b9c2;font:14px/1.5 "Chakra Petch",system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;margin-bottom:12px}h1{margin:0;font-size:16px;color:#f3f4f6}p{margin:0;font-size:12px}
+code{font:12px "JetBrains Mono",monospace;color:#7ec3e6}
+.badge{font:11px "JetBrains Mono",monospace;padding:1px 7px;border:1px solid #1f2229;border-radius:99px;margin-left:6px}
+.passed,.ok{color:#58c08a}.failed{color:#e39a74}.error,.canceled{color:#9aa0aa}
+.u{margin:8px 0 4px;padding:7px 10px;background:#101217;border:1px solid #1f2229;border-radius:10px;max-width:85%;color:#f3f4f6}
+.a{margin:0 0 4px auto;padding:7px 10px;background:#1a2036;border:1px solid #2b3560;border-radius:10px;max-width:85%;color:#f3f4f6}
+.a.failed,.a.error{border-color:#e39a74}small{display:block;margin-top:4px;color:#b4b9c2;font-size:11px}small .badge{margin:0 4px 0 0}.fail{color:#e39a74}.err{color:#e39a74;margin-bottom:8px}

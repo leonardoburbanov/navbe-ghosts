@@ -25,3 +25,13 @@ The GitHub OAuth callback is `<BETTER_AUTH_URL>/api/auth/callback/github`.
 
 The embedded Postgres (PGlite) resets connections when many runs hit it at once from web and api.
 For big local batches use a real Postgres in `DATABASE_URL`; production uses Neon.
+
+## Claude (MCP)
+
+The `mcp` service exposes `POST /mcp` (MCP 2026-07-28, stateless) behind OAuth: Better Auth is the authorization server
+(`/api/auth/oauth2/*`, discovery under `/.well-known/*`), clients register by CIMD or DCR, and every tool runs as the signed-in user.
+
+- Claude.ai: Settings → Connectors → add custom connector → `https://navbe-ghost.vercel.app/mcp`.
+- Claude Code: `claude mcp add --transport http navbe-ghost https://navbe-ghost.vercel.app/mcp`, or install this repo as a plugin (`.claude-plugin`, `.mcp.json`, `skills/`).
+- Tools: `list_projects`, `list_environments`, `list_simulations`, `save_simulation`, `run_simulations`, `get_batch`, `list_runs`, `get_run`, `cancel`, `show_run` (mini app with the run as a chat).
+- Check a running server: `node apps/mcp/scripts/smoke.mjs <mcp-url> <access-token>`.

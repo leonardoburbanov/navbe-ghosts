@@ -10,7 +10,10 @@ import { ErrorFilter } from "./session.js";
 async function bootstrap() {
   // Better Auth reads the raw body, so JSON parsing is mounted after it.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
-  app.getHttpAdapter().getInstance().all("/api/auth/*splat", toNodeHandler(auth()));
+  const http = app.getHttpAdapter().getInstance();
+  http.all("/api/auth/*splat", toNodeHandler(auth()));
+  // OAuth discovery lives at the domain root (RFC 8414 / RFC 9728); the same handler answers it.
+  http.all("/.well-known/*splat", toNodeHandler(auth()));
   app.use(express.json({ limit: "1mb" }));
   app.useGlobalFilters(new ErrorFilter());
   await app.listen(process.env.PORT ?? 3001);
