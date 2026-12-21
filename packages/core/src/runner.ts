@@ -1,3 +1,4 @@
+import { settle } from "./events.js";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { and, eq } from "drizzle-orm";
@@ -84,4 +85,5 @@ export async function executeRun(runId: string) {
   } catch (e) {
     await db().update(run).set({ status: "error", error: (e as Error).message.slice(0, 500), finishedAt: new Date() }).where(and(eq(run.id, runId), eq(run.status, "running")));
   }
+  await settle(runId).catch(() => {}); // events are best-effort: a failed insert must not fail the run
 }

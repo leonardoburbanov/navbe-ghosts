@@ -1,5 +1,6 @@
-import { ForbiddenError, InvalidInputError, cancelBatch, cancelRun, getBatch, getRun, listEnvironments, listRuns, listSimulations, listUserProjects, saveSimulation, startBatch } from "@navbe/core";
+import { ForbiddenError, eventsSince, InvalidInputError, cancelBatch, cancelRun, getBatch, getRun, listEnvironments, listRuns, listSimulations, listUserProjects, saveSimulation, startBatch } from "@navbe/core";
 import { McpServer } from "@modelcontextprotocol/server";
+import { EventsExtension } from "@modelcontextprotocol/server/ext/events";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import * as z from "zod";
 import runView from "./ui/run-html.js";
@@ -32,10 +33,28 @@ const check = z.object({
 });
 const turn = z.object({ text: z.string().describe("What the simulated customer says"), checks: z.array(check).default([]) });
 
+// Events are read from the event_log table by poll, which fits a stateless serverless server (no held connections).
+const POLL_ONLY = { delivery: { push: false, webhook: false } } as const;
+const eventInput = z.object({ projectId: z.string().describe("Project to watch") });
+const FAILED = z.object({ runId: z.string(), batchId: z.string().nullable(), projectId: z.string(), simulation: z.string(), status: z.string(), failedTurn: z.number().nullable(), reason: z.string() });
+const FINISHED = z.object({ batchId: z.string(), projectId: z.string(), total: z.number(), passed: z.number(), failed: z.number(), error: z.number(), canceled: z.number() });
+
 export function buildServer(userId: string) {
+  const events = new EventsExtension({ defaultNextPollMs: 5000, getPrincipal: () => userId });
+  const watch = (name: string, description: string, payloadSchema: z.ZodObject<z.ZodRawShape>) =>
+    events.registerEvent(name, {
+      description, inputSchema: eventInput, payloadSchema, ...POLL_ONLY,
+      check: async (ctx, { projectId }, cursor) => {
+        const r = await eventsSince(userId, projectId, [name], cursor, ctx.maxEvents);
+        return { events: r.events.map((e) => ({ eventId: e.eventId, timestamp: e.createdAt.toISOString(), data: e.data })), cursor: r.cursor, hasMore: r.hasMore };
+      },
+    });
+  watch("run.failed", "A simulation run ended failed or in error. Payload has ids and the failed turn; fetch details with get_run.", FAILED);
+  watch("batch.finished", "Every run of a batch has finished. Payload has the counts; fetch details with get_batch.", FINISHED);
   const server = new McpServer(
     { name: "navbe-ghost", version: "1.0.0" },
-    { instructions: "Navbe Ghost stores simulated conversations against a conversational agent and runs them. Start with list_projects. A simulation is an ordered list of customer turns, each with optional checks on the agent's reply. Runs finish asynchronously: poll get_batch, then read failures with get_run. Never run against a production environment unless the user asked; then pass confirmProduction." },
+    {
+      extensions: [events], instructions: "Navbe Ghost stores simulated conversations against a conversational agent and runs them. Start with list_projects. A simulation is an ordered list of customer turns, each with optional checks on the agent's reply. Runs finish asynchronously: poll get_batch, then read failures with get_run. Never run against a production environment unless the user asked; then pass confirmProduction." },
   );
 
   const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: { data } as Record<string, unknown> });

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { auth } from "./auth.js";
 import { resolve, runChecks } from "./checks.js";
 import { db } from "./db.js";
+import { eventsSince } from "./events.js";
 import { createProject } from "./projects.js";
 import { setupCheckpoints } from "./runner.js";
 import { cancelBatch, getBatch, getRun, listEnvironments, saveAgent, saveEnvironment, saveSimulation, startBatch } from "./store.js";
@@ -106,6 +107,18 @@ test("20 parallel runs keep their own customer id and a seeded failure lands on 
     assert.deepEqual(full.done[1]!.failures, ['flag no es igual a "buy"']);
   }
   assert.equal(seen.filter((s) => s.endsWith("|hola")).length, 20);
+
+  // Events: one run.failed per failed run and a single batch.finished, none replayed from "now".
+  let ev = await eventsSince(u, pid, ["run.failed", "batch.finished"], "0", 100);
+  for (let i = 0; i < 50 && !ev.events.some((e) => e.name === "batch.finished"); i++) {
+    await new Promise((r) => setTimeout(r, 100));
+    ev = await eventsSince(u, pid, ["run.failed", "batch.finished"], "0", 100);
+  }
+  assert.equal(ev.events.filter((e) => e.name === "run.failed").length, 20);
+  const fin = ev.events.filter((e) => e.name === "batch.finished");
+  assert.equal(fin.length, 1);
+  assert.deepEqual([fin[0]!.data.total, fin[0]!.data.failed], [20, 20]);
+  assert.equal((await eventsSince(u, pid, ["run.failed"], null)).events.length, 0);
 
   // Cancel: a long run stops after its current turn.
   const slow = await saveSimulation(u, pid, { name: "slow", turns: Array.from({ length: 10 }, (_, i) => `slow${i}`) });

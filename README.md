@@ -35,3 +35,16 @@ The `mcp` service exposes `POST /mcp` (MCP 2026-07-28, stateless) behind OAuth: 
 - Claude Code: `claude mcp add --transport http navbe-ghost https://navbe-ghost.vercel.app/mcp`, or install this repo as a plugin (`.claude-plugin`, `.mcp.json`, `skills/`).
 - Tools: `list_projects`, `list_environments`, `list_simulations`, `save_simulation`, `run_simulations`, `get_batch`, `list_runs`, `get_run`, `cancel`, `show_run` (mini app with the run as a chat).
 - Check a running server: `node apps/mcp/scripts/smoke.mjs <mcp-url> <access-token>`.
+
+### Alerts in Claude Code (MCP Events, beta)
+
+The server offers two event types (poll delivery, per project): `run.failed` and `batch.finished`.
+Payloads are ids plus the failed turn and a short reason; use `get_run` / `get_batch` for details.
+Claude Code v2.1.345+ only, from a local terminal:
+
+```powershell
+$env:CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS = "1"; claude
+```
+
+Then ask: "Subscribe to run.failed for project <projectId>" and approve the prompt. Events come from the `event_log` table.
+Check locally: `node apps/mcp/scripts/events-smoke.mjs <mcp-url> <access-token> <projectId>`.

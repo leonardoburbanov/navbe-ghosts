@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { decrypt, encrypt } from "./crypto.js";
 import { db } from "./db.js";
 import { callAgent } from "./http.js";
+import { settle, settleBatch } from "./events.js";
 import { ForbiddenError, InvalidInputError, requireMember } from "./projects.js";
 import { enqueueRun } from "./queue.js";
 import { agent, environment, project, run, runTurn, simulation } from "./schema.js";
@@ -203,6 +204,7 @@ export async function cancelBatch(userId: string, projectId: string, batchId: st
   await projectAccess(userId, projectId);
   await db().update(run).set({ status: "canceled", finishedAt: new Date() })
     .where(and(eq(run.projectId, projectId), eq(run.batchId, batchId), inArray(run.status, ["queued", "running"])));
+  await settleBatch(batchId);
 }
 
 export async function cancelRun(userId: string, runId: string) {
@@ -210,6 +212,7 @@ export async function cancelRun(userId: string, runId: string) {
   if (!r) throw new ForbiddenError("Corrida no encontrada");
   await projectAccess(userId, r.projectId);
   await db().update(run).set({ status: "canceled", finishedAt: new Date() }).where(and(eq(run.id, runId), inArray(run.status, ["queued", "running"])));
+  await settle(runId);
 }
 
 export async function startRun(userId: string, simulationId: string, input: { environmentId?: unknown; confirmProduction?: unknown }) {

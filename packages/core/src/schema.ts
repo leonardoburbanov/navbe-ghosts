@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { bigserial, boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { AgentCfg, TurnSpec } from "./types.js";
 
 const created = () => timestamp("created_at").notNull().defaultNow();
@@ -406,3 +406,17 @@ export const oauthClientAssertion = pgTable("oauth_client_assertion", {
   expiresAt: timestamp("expires_at").notNull(),
 });
 
+
+// Durable log behind MCP events (run.failed, batch.finished). seq is the poll cursor.
+export const eventLog = pgTable(
+  "event_log",
+  {
+    seq: bigserial("seq", { mode: "number" }).primaryKey(),
+    eventId: text("event_id").notNull().unique(), // one event per run / batch, so retries never duplicate
+    projectId: uuid("project_id").notNull().references(() => project.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+    createdAt: created(),
+  },
+  (t) => [index("event_log_project_idx").on(t.projectId, t.seq)],
+);
