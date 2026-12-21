@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { call, parseLines, post } from "../../api-client";
 import { Ghost, moodFor } from "../../ghost";
 import { Lanes } from "./lanes";
+import { Schedules } from "./schedules";
 import { SimEditor, type Draft } from "./sim-editor";
 import { finished, type Env, type RunFull, type RunRow, type Sim } from "./types";
 
@@ -194,6 +195,8 @@ export default function ProjectPage() {
         </div>
         <p className="mono">Marca simulaciones para correrlas juntas; sin marcar corre la primera. Cada corrida usa su propio cliente. Máximo 50 por lote.</p>
       </section>
+
+      <Schedules projectId={id} envs={envs} sims={sims} picked={picked} envId={envId} reps={reps} onBatch={(b) => { setBatchId(b); setOpen(null); }} />
 
       {batchId && <Lanes key={batchId} projectId={id} batchId={batchId} onOpen={openRun} onDone={() => guard(load)} />}
       {open && <Chat run={open} projectId={id} />}

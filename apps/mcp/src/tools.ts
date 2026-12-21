@@ -1,4 +1,4 @@
-import { ForbiddenError, eventsSince, InvalidInputError, cancelBatch, cancelRun, getBatch, getRun, listEnvironments, listRuns, listSimulations, listUserProjects, saveSimulation, startBatch } from "@navbe/core";
+import { ForbiddenError, deleteSchedule, listSchedules, saveSchedule, eventsSince, InvalidInputError, cancelBatch, cancelRun, getBatch, getRun, listEnvironments, listRuns, listSimulations, listUserProjects, saveSimulation, startBatch } from "@navbe/core";
 import { McpServer } from "@modelcontextprotocol/server";
 import { EventsExtension } from "@modelcontextprotocol/server/ext/events";
 import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from "@modelcontextprotocol/ext-apps/server";
@@ -89,6 +89,22 @@ export function buildServer(userId: string) {
     },
     false,
   );
+  tool("list_schedules", "List a project's recurring schedules (cron, timezone, last run).", { projectId: z.string() }, ({ projectId }) => listSchedules(userId, projectId));
+  tool(
+    "save_schedule",
+    "Create a recurring schedule that runs simulations as a batch, or update one when id is given. cron has 5 fields (minute hour day-of-month month day-of-week), evaluated in timezone (IANA, default UTC), at most once every 15 minutes; day-of-month and day-of-week cannot both be set. Runs execute as you.",
+    {
+      projectId: z.string(), id: z.string().optional(), name: z.string(), simulationIds: z.array(z.string()).min(1), environmentId: z.string(),
+      repetitions: z.number().int().min(1).max(20).default(1), cron: z.string().describe("e.g. 0 9 * * 1-5"), timezone: z.string().default("UTC"),
+      enabled: z.boolean().default(true), confirmProduction: z.boolean().optional(),
+    },
+    ({ projectId, ...input }) => saveSchedule(userId, projectId, input),
+    false,
+  );
+  tool("delete_schedule", "Delete a schedule; its past runs stay.", { projectId: z.string(), scheduleId: z.string() }, async ({ projectId, scheduleId }) => {
+    await deleteSchedule(userId, projectId, scheduleId);
+    return { deleted: true };
+  }, false);
   tool("get_batch", "Progress of a batch: one entry per run with its status and turn statuses.", { projectId: z.string(), batchId: z.string() }, ({ projectId, batchId }) => getBatch(userId, projectId, batchId));
   tool(
     "list_runs",

@@ -48,3 +48,11 @@ $env:CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS = "1"; claude
 
 Then ask: "Subscribe to run.failed for project <projectId>" and approve the prompt. Events come from the `event_log` table.
 Check locally: `node apps/mcp/scripts/events-smoke.mjs <mcp-url> <access-token> <projectId>`.
+
+## Schedules
+
+A schedule runs a batch (simulations x repetitions in one environment) on a 5-field cron in an IANA timezone, as the user who created it.
+Create them in the project page ("Programaciones") or from Claude (`save_schedule`, `list_schedules`, `delete_schedule`).
+Each row in `schedule` is mirrored as a dynamic Vercel Schedule (namespace `navbe`, name = schedule id) that posts to the `schedules` queue topic;
+`app/queues/schedules/route.ts` starts the batch, once per execution id. Locally nothing fires: use "Correr ahora".
+Hobby plans allow one run per 15 minutes at most. Inspect with `vercel schedules list --namespace navbe`.

@@ -420,3 +420,27 @@ export const eventLog = pgTable(
   },
   (t) => [index("event_log_project_idx").on(t.projectId, t.seq)],
 );
+
+// Recurring batches. On Vercel each row is mirrored as a dynamic Vercel Schedule (name = id) that posts to the "schedules" queue topic.
+export const schedule = pgTable(
+  "schedule",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id").notNull().references(() => project.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    simulationIds: jsonb("simulation_ids").$type<string[]>().notNull(),
+    environmentId: uuid("environment_id").notNull().references(() => environment.id, { onDelete: "cascade" }),
+    repetitions: integer("repetitions").notNull().default(1),
+    confirmProduction: boolean("confirm_production").notNull().default(false),
+    cron: text("cron").notNull(),
+    timezone: text("timezone").notNull().default("UTC"),
+    enabled: boolean("enabled").notNull().default(true),
+    createdBy: text("created_by").notNull().references(() => user.id, { onDelete: "cascade" }), // runs are started as this user
+    lastRunAt: timestamp("last_run_at"),
+    lastBatchId: uuid("last_batch_id"),
+    lastExecutionId: text("last_execution_id"), // queue redeliveries of one execution start one batch
+    lastError: text("last_error"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("schedule_project_name_idx").on(t.projectId, t.name)],
+);

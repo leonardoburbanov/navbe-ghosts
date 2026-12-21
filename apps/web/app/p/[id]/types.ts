@@ -7,3 +7,4 @@ export type Turn = { idx: number; userText: string; status: string; reply: strin
 export type RunFull = RunRow & { turns: TurnSpec[]; customerId: string; error: string | null; done: Turn[] };
 export type Lane = { id: string; simulationName: string; status: string; customerId: string; error: string | null; total: number; turns: { idx: number; status: string }[] };
 export const finished = (s: string) => !["queued", "running"].includes(s);
+export type Schedule = { id: string; name: string; simulationIds: string[]; environmentId: string; repetitions: number; cron: string; timezone: string; enabled: boolean; lastRunAt: string | null; lastBatchId: string | null; lastError: string | null };

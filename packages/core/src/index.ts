@@ -6,6 +6,7 @@ export * from "./store.js";
 export * from "./http.js";
 export * from "./checks.js";
 export * from "./events.js";
+export * from "./schedules.js";
 export * from "./template.js";
 export * from "./types.js";
 export * as schema from "./schema.js";

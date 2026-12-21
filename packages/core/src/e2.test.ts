@@ -9,6 +9,7 @@ import { auth } from "./auth.js";
 import { resolve, runChecks } from "./checks.js";
 import { db } from "./db.js";
 import { eventsSince } from "./events.js";
+import { deleteSchedule, fireSchedule, listSchedules, parseCron, runScheduleNow, saveSchedule } from "./schedules.js";
 import { createProject } from "./projects.js";
 import { setupCheckpoints } from "./runner.js";
 import { cancelBatch, getBatch, getRun, listEnvironments, saveAgent, saveEnvironment, saveSimulation, startBatch } from "./store.js";
@@ -130,4 +131,21 @@ test("20 parallel runs keep their own customer id and a seeded failure lands on 
   const sent = seen.filter((s) => s.includes("|slow")).length;
   assert.equal(after!.status, "canceled");
   assert.ok(sent < 10, `sent ${sent} of 10`);
+
+  // Schedules: validation, one batch per execution (redeliveries are ignored), run now, and a disabled one does not fire.
+  assert.throws(() => parseCron("* * * * *"), /15 minutos/);
+  assert.throws(() => parseCron("0 9 1 * 1"), /a la vez/);
+  assert.throws(() => parseCron("0 9 * * MON"), /Cron inválido/);
+  const sch = await saveSchedule(u, pid, { name: "nightly", simulationIds: [sim.id], environmentId: env!.id, repetitions: 2, cron: "0 3 * * *", timezone: "America/Bogota" });
+  await assert.rejects(saveSchedule(u, pid, { name: "bad", simulationIds: [sim.id], environmentId: env!.id, cron: "0 3 * * *", timezone: "Nowhere/Land" }), /Zona horaria/);
+  await assert.rejects(saveSchedule(u, pid, { name: "nightly", simulationIds: [sim.id], environmentId: env!.id, cron: "0 4 * * *" }), /Ya existe/);
+  const first = await fireSchedule(sch.id, "exec-1");
+  assert.ok(first);
+  assert.equal(await fireSchedule(sch.id, "exec-1"), null);
+  assert.equal((await finished(u, pid, first!)).length, 2);
+  await saveSchedule(u, pid, { id: sch.id, name: "nightly", simulationIds: [sim.id], environmentId: env!.id, cron: "0 3 * * *", enabled: false });
+  assert.equal(await fireSchedule(sch.id, "exec-2"), null);
+  assert.ok((await runScheduleNow(u, pid, sch.id)).batchId);
+  await deleteSchedule(u, pid, sch.id);
+  assert.equal((await listSchedules(u, pid)).length, 0);
 });

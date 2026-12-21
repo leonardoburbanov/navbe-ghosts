@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Req } from "@nestjs/common";
 import {
-  cancelBatch, cancelRun, createProject, db, deleteSimulation, getBatch, startBatch, enqueuePing, getAgent, getPing, getRun, listEnvironments, listProjects, listRuns,
+  cancelBatch, cancelRun, createProject, db, deleteSchedule, listSchedules, runScheduleNow, saveSchedule, deleteSimulation, getBatch, startBatch, enqueuePing, getAgent, getPing, getRun, listEnvironments, listProjects, listRuns,
   listSimulations, saveAgent, saveEnvironment, saveSimulation, seedDemo, startRun, testAgent,
 } from "@navbe/core";
 import type { Request } from "express";
@@ -93,6 +93,27 @@ class ApiController {
   async stopBatch(@Req() req: Request, @Param("pid", uuid) pid: string, @Param("bid", uuid) bid: string) {
     await cancelBatch(await requireUser(req), pid, bid);
     return { ok: true };
+  }
+
+  @Get("projects/:pid/schedules")
+  async schedules(@Req() req: Request, @Param("pid", uuid) pid: string) {
+    return listSchedules(await requireUser(req), pid);
+  }
+
+  @Post("projects/:pid/schedules")
+  async addSchedule(@Req() req: Request, @Param("pid", uuid) pid: string, @Body() body: Json) {
+    return saveSchedule(await requireUser(req), pid, body ?? {});
+  }
+
+  @Delete("projects/:pid/schedules/:sid")
+  async removeSchedule(@Req() req: Request, @Param("pid", uuid) pid: string, @Param("sid", uuid) sid: string) {
+    await deleteSchedule(await requireUser(req), pid, sid);
+    return { ok: true };
+  }
+
+  @Post("projects/:pid/schedules/:sid/run")
+  async runSchedule(@Req() req: Request, @Param("pid", uuid) pid: string, @Param("sid", uuid) sid: string) {
+    return runScheduleNow(await requireUser(req), pid, sid);
   }
 
   @Post("runs/:rid/cancel")

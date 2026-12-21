@@ -27,6 +27,7 @@
     "@langchain/langgraph": "^1.8.1",
     "@langchain/langgraph-checkpoint-postgres": "^1.2.0",
     "@vercel/queue": "^0.12.1",
+    "@vercel/schedules": "^0.1.0",
     "better-auth": "~1.7.31",
     "drizzle-orm": "~0.45.4",
     "pg": "^8.23.1",

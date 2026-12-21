@@ -20,6 +20,14 @@
               "topic": "runs"
             }
           ]
+        },
+        "app/queues/schedules/route.ts": {
+          "experimentalTriggers": [
+            {
+              "type": "queue/v2beta",
+              "topic": "schedules"
+            }
+          ]
         }
       }
     },
