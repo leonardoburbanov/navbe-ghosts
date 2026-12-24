@@ -37,6 +37,8 @@ label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 label.check { display: flex; align-items: center; gap: 8px; }
 label.check input { flex: none; }
 main.wide { max-width: 920px; }
+#agent-form { display: grid; gap: 12px; }
+#agent-form button { justify-self: start; }
 .grid2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
 .badge { font-family: var(--f-mono), monospace; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }

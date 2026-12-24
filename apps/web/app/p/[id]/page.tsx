@@ -156,8 +156,8 @@ export default function ProjectPage() {
             <select name="method" defaultValue={field("method") || "POST"} aria-label="Method">{["POST", "GET", "PUT", "PATCH", "DELETE"].map((m) => <option key={m}>{m}</option>)}</select>
             <input name="url" required defaultValue={field("url")} placeholder="https://..." aria-label="URL" />
           </div>
-          <label style={{ flex: 1 }}>Headers (JSON)<textarea name="headers" rows={4} defaultValue={JSON.stringify(agent.headers ?? {}, null, 2)} /></label>
-          <label style={{ flex: 1 }}>Body (JSON)<textarea name="body" rows={4} defaultValue={agent.body ? JSON.stringify(agent.body, null, 2) : ""} /></label>
+          <label>Headers (JSON)<textarea name="headers" rows={4} defaultValue={JSON.stringify(agent.headers ?? {}, null, 2)} /></label>
+          <label>Body (JSON)<textarea name="body" rows={8} defaultValue={agent.body ? JSON.stringify(agent.body, null, 2) : ""} /></label>
           <label>Path of the reply in the JSON<input name="replyPath" defaultValue={field("replyPath")} placeholder="reply" /></label>
           <button className="primary">Save agent</button>
         </form>
