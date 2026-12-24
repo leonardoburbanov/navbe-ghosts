@@ -33,12 +33,12 @@
     },
     "api": {
       "root": "apps/api",
-      "entrypoint": "dist/main.js",
+      "entrypoint": "server.cjs",
       "buildCommand": "pnpm --filter @navbe/core build && pnpm --filter @navbe/core db:migrate && pnpm --filter @navbe/api build"
     },
     "mcp": {
       "root": "apps/mcp",
-      "entrypoint": "dist/main.js",
+      "entrypoint": "server.cjs",
       "buildCommand": "pnpm --filter @navbe/core build && pnpm --filter @navbe/mcp build"
     }
   },
