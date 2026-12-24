@@ -13,7 +13,7 @@ const field = (e: FormEvent<HTMLFormElement>, name: string) => {
 
 export default function Home() {
   const { data: session, isPending } = authClient.useSession();
-  if (isPending) return <main><p>Cargando…</p></main>;
+  if (isPending) return <main><p>Loading…</p></main>;
   return session ? <Dashboard email={session.user.email} /> : <SignIn />;
 }
 
@@ -61,14 +61,14 @@ function Dashboard({ email }: { email: string }) {
 
   function testQueue() {
     run(async () => {
-      setPing("Enviando…");
+      setPing("Sending…");
       const { id } = await post<{ id: string }>("/api/queue-ping");
       for (let i = 0; i < 20; i++) {
         await new Promise((r) => setTimeout(r, 500));
         const row = await call<{ consumedAt: string | null }>(`/api/queue-ping/${id}`);
-        if (row.consumedAt) return setPing("El mensaje pasó por la cola.");
+        if (row.consumedAt) return setPing("The message went through the queue.");
       }
-      setPing("La cola no respondió en 10 segundos.");
+      setPing("The queue did not answer within 10 seconds.");
     });
   }
 
@@ -77,34 +77,34 @@ function Dashboard({ email }: { email: string }) {
       <div className="row">
         <h1>Navbe Ghost</h1>
         <span className="mono">{email}</span>
-        <button onClick={() => authClient.signOut()}>Salir</button>
+        <button onClick={() => authClient.signOut()}>Sign out</button>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <section>
-        <h2>Organización</h2>
+        <h2>Organization</h2>
         <div className="row">
           {orgs?.map((o) => (
             <button key={o.id} aria-pressed={o.id === orgId} onClick={() => setPicked(o.id)}>{o.name}</button>
           ))}
         </div>
         <form onSubmit={addOrg}>
-          <input name="name" aria-label="Nueva organización" placeholder="Nueva organización" required maxLength={80} />
-          <button>Crear organización</button>
+          <input name="name" aria-label="New organization" placeholder="New organization" required maxLength={80} />
+          <button>Create organization</button>
         </form>
       </section>
       {orgId && (
         <section>
-          <h2>Proyectos</h2>
+          <h2>Projects</h2>
           <ul>{projects.map((p) => <li key={p.id}><Link href={`/p/${p.id}`}>{p.name}</Link></li>)}</ul>
           <form onSubmit={addProject}>
-            <input name="name" aria-label="Nuevo proyecto" placeholder="Nuevo proyecto" required maxLength={80} />
-            <button>Crear proyecto</button>
+            <input name="name" aria-label="New project" placeholder="New project" required maxLength={80} />
+            <button>Create project</button>
           </form>
         </section>
       )}
       <section>
-        <h2>Cola</h2>
-        <button onClick={testQueue}>Probar cola</button>
+        <h2>Queue</h2>
+        <button onClick={testQueue}>Test queue</button>
         {ping && <p className="ok" role="status">{ping}</p>}
       </section>
     </main>

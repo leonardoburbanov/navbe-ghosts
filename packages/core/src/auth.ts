@@ -32,7 +32,7 @@ export function create() {
       user: {
         create: {
           before: async (user) => {
-            if (!isAllowedEmail(user.email)) throw new APIError("FORBIDDEN", { message: "Correo no autorizado" });
+            if (!isAllowedEmail(user.email)) throw new APIError("FORBIDDEN", { message: "Email not allowed" });
           },
         },
       },

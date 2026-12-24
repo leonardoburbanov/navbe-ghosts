@@ -29,7 +29,7 @@ export function runChecks(checks: Check[], reply: string, body: unknown): string
       : c.type === "field_equals" ? found.some((v) => str(v) === value)
       : found.some((v) => str(v) === value); // list_contains: path usually ends in [*]
     if (!ok) {
-      const label = { contains: "no contiene", not_contains: "contiene", field_exists: "no existe", field_equals: "no es igual a", list_contains: "no incluye" }[c.type];
+      const label = { contains: "does not contain", not_contains: "contains", field_exists: "does not exist", field_equals: "is not equal to", list_contains: "does not include" }[c.type];
       failures.push(c.type === "contains" || c.type === "not_contains" ? `La respuesta ${label} "${value}"` : `${c.path} ${label}${c.type === "field_exists" ? "" : ` "${value}"`}`);
     }
   }

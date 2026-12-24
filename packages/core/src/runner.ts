@@ -27,7 +27,7 @@ export async function executeRun(runId: string) {
   if (!r) return;
   try {
     const [env] = r.environmentId ? await db().select().from(environment).where(eq(environment.id, r.environmentId)) : [];
-    if (!env) throw new Error("El ambiente ya no existe");
+    if (!env) throw new Error("The environment no longer exists");
     const turns = toTurns(r.turns);
     const secrets = Object.fromEntries(Object.entries(env.secrets).map(([k, v]) => [k, decrypt(v)]));
     const ctx = { env: { ...env.variables, ...secrets }, run: { customer_id: r.customerId } };
@@ -38,7 +38,7 @@ export async function executeRun(runId: string) {
       if (!row) {
         const [old] = await db().select().from(runTurn).where(where(runId, s.idx));
         if (old?.status === "sending")
-          await db().update(runTurn).set({ status: "error", error: "El turno ya se había enviado y no se reenvía para no duplicar acciones." }).where(where(runId, s.idx));
+          await db().update(runTurn).set({ status: "error", error: "This turn was already sent and is not resent, to avoid duplicating actions." }).where(where(runId, s.idx));
         return {};
       }
       const res = await callAgent(r.agent, { ...ctx, turn: { text } }, Object.values(secrets));
@@ -55,7 +55,7 @@ export async function executeRun(runId: string) {
       if (status === "sent") {
         const failures: string[] = [];
         if (!t!.httpStatus || t!.httpStatus < 200 || t!.httpStatus > 299) failures.push(`HTTP ${t!.httpStatus}`);
-        if (!t!.reply?.trim()) failures.push("Respuesta vacía");
+        if (!t!.reply?.trim()) failures.push("Empty reply");
         let body: unknown;
         try { body = JSON.parse(t!.response ?? ""); } catch { /* not JSON: only text checks apply */ }
         failures.push(...runChecks(turns[s.idx]!.checks, t!.reply ?? "", body));

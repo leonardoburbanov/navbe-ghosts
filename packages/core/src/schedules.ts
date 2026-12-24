@@ -16,10 +16,10 @@ const bad = (m: string): never => {
 export function parseCron(expr: unknown) {
   const cron = typeof expr === "string" ? expr.trim().replace(/\s+/g, " ") : "";
   const f = cron.split(" ");
-  if (f.length !== 5 || !f.every((x) => /^[0-9*/,-]+$/.test(x))) bad("Cron inválido: usa 5 campos, p. ej. 0 9 * * 1-5");
-  if (f[2] !== "*" && f[4] !== "*") bad("Cron inválido: día del mes y día de la semana no pueden usarse a la vez");
+  if (f.length !== 5 || !f.every((x) => /^[0-9*/,-]+$/.test(x))) bad("Invalid cron: use 5 fields, e.g. 0 9 * * 1-5");
+  if (f[2] !== "*" && f[4] !== "*") bad("Invalid cron: day of month and day of week cannot both be set");
   // ponytail: Hobby allows one run per 15 minutes at most; Vercel enforces it and its error is passed through.
-  if (f[0] === "*" || /^\*\/([1-9]|1[0-4])$/.test(f[0]!)) bad("Mínimo una ejecución cada 15 minutos");
+  if (f[0] === "*" || /^\*\/([1-9]|1[0-4])$/.test(f[0]!)) bad("At most one run every 15 minutes");
   return cron;
 }
 
@@ -28,7 +28,7 @@ function parseZone(tz: unknown) {
   try {
     new Intl.DateTimeFormat("en", { timeZone: timezone });
   } catch {
-    bad(`Zona horaria inválida: ${timezone}`);
+    bad(`Invalid time zone: ${timezone}`);
   }
   return timezone;
 }
@@ -78,12 +78,12 @@ export async function saveSchedule(
   let row: Row | undefined;
   if (typeof input.id === "string") {
     [row] = await db().update(schedule).set(values).where(and(eq(schedule.id, input.id), eq(schedule.projectId, projectId))).returning();
-    if (!row) bad("Programación no encontrada");
+    if (!row) bad("Schedule not found");
   } else {
     try {
       [row] = await db().insert(schedule).values({ ...values, createdBy: userId }).returning();
     } catch {
-      bad("Ya existe una programación con ese nombre");
+      bad("A schedule with that name already exists");
     }
   }
   try {
@@ -96,13 +96,13 @@ export async function saveSchedule(
 }
 
 async function checkBatch(projectId: string, v: { simulationIds: string[]; environmentId: string; repetitions: number; confirmProduction: boolean }) {
-  if (!v.simulationIds.length) bad("Elige al menos una simulación");
-  if (v.simulationIds.length * v.repetitions > 50) bad("Un lote admite como máximo 50 corridas");
+  if (!v.simulationIds.length) bad("Pick at least one simulation");
+  if (v.simulationIds.length * v.repetitions > 50) bad("A batch allows at most 50 runs");
   const sims = await db().select({ id: simulation.id }).from(simulation).where(and(eq(simulation.projectId, projectId), inArray(simulation.id, v.simulationIds)));
-  if (sims.length !== v.simulationIds.length) bad("Simulación no encontrada");
+  if (sims.length !== v.simulationIds.length) bad("Simulation not found");
   const [env] = await db().select().from(environment).where(and(eq(environment.id, v.environmentId), eq(environment.projectId, projectId)));
-  if (!env) bad("Elige un ambiente");
-  if (env!.isProduction && !v.confirmProduction) bad("Este ambiente es de producción: confirma para programar");
+  if (!env) bad("Pick an environment");
+  if (env!.isProduction && !v.confirmProduction) bad("This is a production environment: confirm to schedule");
 }
 
 export async function deleteSchedule(userId: string, projectId: string, scheduleId: string) {
@@ -133,7 +133,7 @@ export async function fireSchedule(scheduleId: string, executionId?: string) {
 export async function runScheduleNow(userId: string, projectId: string, scheduleId: string) {
   await projectAccess(userId, projectId);
   const [row] = await db().select().from(schedule).where(and(eq(schedule.id, scheduleId), eq(schedule.projectId, projectId)));
-  if (!row) bad("Programación no encontrada");
+  if (!row) bad("Schedule not found");
   const batchId = await fireSchedule(scheduleId);
   if (!batchId) bad((await db().select().from(schedule).where(eq(schedule.id, scheduleId)))[0]?.lastError ?? "No se pudo iniciar");
   return { batchId };

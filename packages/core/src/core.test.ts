@@ -48,7 +48,7 @@ async function signUp(email: string) {
 }
 
 test("only allowed emails can sign up", async () => {
-  await assert.rejects(signUp("intruso@example.test"), /autorizado/);
+  await assert.rejects(signUp("intruso@example.test"), /not allowed/);
 });
 
 test("projects are isolated between organizations", async () => {

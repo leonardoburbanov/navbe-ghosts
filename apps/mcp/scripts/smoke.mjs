@@ -19,7 +19,7 @@ if (pid) {
 }
 if (pid) {
   const [env] = await call("list_environments", { projectId: pid });
-  const sim = await call("save_simulation", { projectId: pid, name: "MCP smoke", turns: [{ text: "Hola, busco un auto familiar" }, { text: "¿Qué te dije?", checks: [{ type: "contains", value: "zzz-nunca" }] }] });
+  const sim = await call("save_simulation", { projectId: pid, name: "MCP smoke", turns: [{ text: "Hi, I am looking for a family car" }, { text: "What did I say?", checks: [{ type: "contains", value: "zzz-never" }] }] });
   const { batchId, runs } = await call("run_simulations", { projectId: pid, simulationIds: [sim.id], environmentId: env.id, repetitions: 3 });
   let lanes;
   for (let i = 0; i < 40; i++) {

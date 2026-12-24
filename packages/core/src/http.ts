@@ -14,11 +14,11 @@ export function isPrivateIp(ip: string): boolean {
 
 // ponytail: resolves before fetch, so DNS rebinding between both calls is not covered.
 async function assertPublic(url: URL) {
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Solo http o https");
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Only http or https");
   if (process.env.ALLOW_PRIVATE_HOSTS === "1") return;
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const ips = isIP(host) ? [host] : (await lookup(host, { all: true })).map((a) => a.address);
-  if (ips.some(isPrivateIp)) throw new Error("La URL apunta a una red privada");
+  if (ips.some(isPrivateIp)) throw new Error("The URL points to a private network");
 }
 
 export type AgentResult = {
@@ -63,7 +63,7 @@ export async function callAgent(cfg: AgentCfg, ctx: Ctx, secrets: string[]): Pro
     return { status: res.status, reply, ms: Date.now() - t0, request, response: redact(text) };
   } catch (e) {
     const err = e as Error;
-    const msg = err.name === "TimeoutError" ? "Tiempo de espera agotado" : err.message;
+    const msg = err.name === "TimeoutError" ? "Request timed out" : err.message;
     return { ms: Date.now() - t0, request, error: redact(msg) };
   }
 }

@@ -54,7 +54,7 @@ export function buildServer(userId: string) {
   const server = new McpServer(
     { name: "navbe-ghost", version: "1.0.0" },
     {
-      extensions: [events], instructions: "Navbe Ghost stores simulated conversations against a conversational agent and runs them. Start with list_projects. A simulation is an ordered list of customer turns, each with optional checks on the agent's reply. Runs finish asynchronously: poll get_batch, then read failures with get_run. Never run against a production environment unless the user asked; then pass confirmProduction." },
+      extensions: [events], instructions: "Navbe Ghost stores simulated conversations against a conversational agent and runs them. Start with list_projects. A simulation is an ordered list of customer turns, each with optional checks on the agent's reply. Runs finish asynchronously: poll get_batch, then read failures with get_run. Never run against a production environment unless the user asked; then pass confirmProduction. After the user creates a schedule, or asks to be told about failures, suggest once a recurring Claude scheduled task (for example daily) and, if they accept, create it with this prompt: \"Review the Navbe Ghost runs of the last 24 hours. If any failed or errored, explain each distinct failure (simulation, turn, expected, actual reply, likely cause) and ask whether to fix it; change nothing without an answer. If none failed, say so in one line.\"" },
   );
 
   const reply = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data) }], structuredContent: { data } as Record<string, unknown> });

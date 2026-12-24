@@ -18,12 +18,12 @@ function render(r: Run) {
     <header>
       <svg viewBox="0 0 100 100" width="44" height="44" aria-hidden="true"><path d="${BODY}" fill="${tint}"/><g fill="#0c0e13"><circle cx="38" cy="48" r="5"/><circle cx="62" cy="48" r="5"/></g><path d="${mouth}" fill="none" stroke="#0c0e13" stroke-width="4" stroke-linecap="round"/></svg>
       <div><h1>${esc(r.simulation)} <span class="badge ${r.status}">${r.status}</span></h1>
-      <p>${esc(r.environment)} · cliente <code>${esc(r.customerId)}</code></p></div>
+      <p>${esc(r.environment)} · customer <code>${esc(r.customerId)}</code></p></div>
     </header>
     ${r.error ? `<p class="err">${esc(r.error)}</p>` : ""}
     ${r.turns.map((t) => `
       <div class="u">${esc(t.user)}</div>
-      ${t.status === "pending" ? `<div class="a pending">…</div>` : `<div class="a ${t.status}">${esc(t.reply || t.error || "Respuesta vacía")}
+      ${t.status === "pending" ? `<div class="a pending">…</div>` : `<div class="a ${t.status}">${esc(t.reply || t.error || "Empty reply")}
         <small><span class="badge ${t.status}">${t.status}</span> ${t.http ? `HTTP ${t.http}` : ""} ${t.ms ? `${t.ms} ms` : ""}</small>
         ${(t.failures ?? []).map((f) => `<small class="fail">✗ ${esc(f)}</small>`).join("")}</div>`}`).join("")}`;
   clearTimeout(timer);

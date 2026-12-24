@@ -24,12 +24,12 @@ export function Lanes({ projectId, batchId, onOpen, onDone }: { projectId: strin
   return (
     <section>
       <div className="row">
-        <h2>Lote</h2>
-        <span className="badge passed">{count("passed")} pasaron</span>
-        <span className="badge failed">{count("failed")} fallaron</span>
-        {count("error") > 0 && <span className="badge error">{count("error")} con error</span>}
-        {count("canceled") > 0 && <span className="badge">{count("canceled")} canceladas</span>}
-        {pending && <button onClick={() => post(`/api/projects/${projectId}/batches/${batchId}/cancel`)}>Cancelar lote</button>}
+        <h2>Batch</h2>
+        <span className="badge passed">{count("passed")} passed</span>
+        <span className="badge failed">{count("failed")} failed</span>
+        {count("error") > 0 && <span className="badge error">{count("error")} errored</span>}
+        {count("canceled") > 0 && <span className="badge">{count("canceled")} canceled</span>}
+        {pending && <button onClick={() => post(`/api/projects/${projectId}/batches/${batchId}/cancel`)}>Cancel batch</button>}
       </div>
       <div className="lanes">
         {lanes.map((l) => (

@@ -81,7 +81,7 @@ test("private addresses are detected and blocked", async () => {
   process.env.ALLOW_PRIVATE_HOSTS = "0";
   const r = await callAgent({ method: "GET", url: "http://169.254.169.254/", headers: {}, body: null, replyPath: "", timeoutMs: 2000 }, {}, []);
   process.env.ALLOW_PRIVATE_HOSTS = "1";
-  assert.match(r.error ?? "", /privada/);
+  assert.match(r.error ?? "", /private/);
 });
 
 test("a run keeps one customer id, hides secrets, survives duplicate delivery and is isolated", async () => {

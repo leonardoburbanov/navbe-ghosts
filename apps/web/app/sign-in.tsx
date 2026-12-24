@@ -23,13 +23,13 @@ export function SignIn() {
     <main>
       <h1>Navbe Ghost</h1>
       <section>
-        <button className="primary" onClick={github}>Entrar con GitHub</button>
+        <button className="primary" onClick={github}>Sign in with GitHub</button>
         {process.env.NODE_ENV !== "production" && (
           <form onSubmit={password}>
-            <input name="email" type="email" aria-label="Correo" placeholder="correo (solo local)" required />
-            <input name="password" type="password" aria-label="Contraseña" placeholder="contraseña" minLength={8} required />
-            <button value="signin">Entrar</button>
-            <button value="signup">Crear cuenta</button>
+            <input name="email" type="email" aria-label="Email" placeholder="email (local only)" required />
+            <input name="password" type="password" aria-label="Password" placeholder="password" minLength={8} required />
+            <button value="signin">Sign in</button>
+            <button value="signup">Create account</button>
           </form>
         )}
         {error && <p className="error" role="alert">{error}</p>}

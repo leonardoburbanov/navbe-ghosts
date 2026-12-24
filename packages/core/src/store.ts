@@ -18,16 +18,16 @@ const bad = (m: string): never => {
 /** Every function below goes through this: the user must belong to the project's organization. */
 export async function projectAccess(userId: string, projectId: string) {
   const [row] = await db().select({ org: project.organizationId }).from(project).where(eq(project.id, projectId));
-  if (!row) throw new ForbiddenError("Proyecto no encontrado");
+  if (!row) throw new ForbiddenError("Project not found");
   await requireMember(userId, row.org);
 }
 
 function stringMap(v: unknown, what: string, keyRule?: RegExp) {
   if (v === undefined) return {};
-  if (!v || typeof v !== "object" || Array.isArray(v)) return bad(`${what} inválido`);
+  if (!v || typeof v !== "object" || Array.isArray(v)) return bad(`Invalid ${what}`);
   for (const [k, x] of Object.entries(v)) {
-    if (keyRule && !keyRule.test(k)) bad(`${what}: nombre inválido "${k}" (usa MAYÚSCULAS_Y_GUIONES)`);
-    if (typeof x !== "string" || x.length > 4000) bad(`${what}: valor inválido en ${k}`);
+    if (keyRule && !keyRule.test(k)) bad(`${what}: invalid name "${k}" (use UPPER_CASE_WITH_UNDERSCORES)`);
+    if (typeof x !== "string" || x.length > 4000) bad(`${what}: invalid value for ${k}`);
   }
   return v as Record<string, string>;
 }
@@ -46,9 +46,9 @@ export async function saveEnvironment(
 ) {
   await projectAccess(userId, projectId);
   const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (!name || name.length > 40) bad("El nombre del ambiente debe tener entre 1 y 40 caracteres");
+  if (!name || name.length > 40) bad("The environment name must be 1 to 40 characters");
   const variables = stringMap(input.variables, "Variables", KEY);
-  const incoming = stringMap(input.secrets, "Secretos", KEY);
+  const incoming = stringMap(input.secrets, "Secrets", KEY);
   const [cur] = await db().select().from(environment).where(and(eq(environment.projectId, projectId), eq(environment.name, name)));
   // ponytail: secrets are only added or replaced, never deleted. Empty values keep the stored one.
   const secrets = { ...(cur?.secrets ?? {}) };
@@ -71,8 +71,8 @@ export async function getAgent(userId: string, projectId: string) {
 
 export function parseAgent(input: Record<string, unknown>): AgentCfg {
   const method = String(input.method ?? "POST").toUpperCase();
-  if (!METHODS.includes(method)) bad("Método no permitido");
-  if (typeof input.url !== "string" || !input.url.trim()) bad("Falta la URL");
+  if (!METHODS.includes(method)) bad("Method not allowed");
+  if (typeof input.url !== "string" || !input.url.trim()) bad("The URL is missing");
   return {
     method,
     url: String(input.url).trim(),
@@ -99,12 +99,12 @@ async function envSecrets(env: typeof environment.$inferSelect) {
   return { secrets, ctxEnv: { ...env.variables, ...secrets } };
 }
 
-/** "Probar petición": sends one message with the (possibly unsaved) agent config. Nothing is stored. */
+/** "Test request": sends one message with the (possibly unsaved) agent config. Nothing is stored. */
 export async function testAgent(userId: string, projectId: string, input: { agent?: unknown; environmentId?: unknown; text?: unknown }) {
   await projectAccess(userId, projectId);
   const cfg = parseAgent((input.agent ?? {}) as Record<string, unknown>);
   const [env] = await db().select().from(environment).where(and(eq(environment.id, String(input.environmentId)), eq(environment.projectId, projectId)));
-  if (!env) return bad("Elige un ambiente");
+  if (!env) return bad("Pick an environment");
   const { secrets, ctxEnv } = await envSecrets(env);
   const text = typeof input.text === "string" && input.text ? input.text : "Hola";
   return callAgent(cfg, { env: ctxEnv, run: { customer_id: `test_${randomBytes(4).toString("hex")}` }, turn: { text } }, Object.values(secrets));
@@ -122,16 +122,16 @@ const CHECKS = ["contains", "not_contains", "field_exists", "field_equals", "lis
 function parseTurn(t: unknown): TurnSpec {
   const o = typeof t === "string" ? { text: t, checks: [] } : (t as { text?: unknown; checks?: unknown });
   const text = typeof o?.text === "string" ? o.text.trim() : "";
-  if (!text || text.length > 2000) bad("Cada turno necesita texto de hasta 2000 caracteres");
+  if (!text || text.length > 2000) bad("Each turn needs text of up to 2000 characters");
   const raw = Array.isArray(o.checks) ? o.checks : [];
-  if (raw.length > 10) bad("Máximo 10 verificaciones por turno");
+  if (raw.length > 10) bad("At most 10 checks per turn");
   const checks = raw.map((c: Check): Check => {
-    if (!CHECKS.includes(c?.type)) bad("Tipo de verificación inválido");
+    if (!CHECKS.includes(c?.type)) bad("Invalid check type");
     const needsPath = c.type.startsWith("field") || c.type === "list_contains";
     const path = typeof c.path === "string" ? c.path.trim() : "";
     const value = typeof c.value === "string" ? c.value : "";
-    if (needsPath && !path) bad("La verificación necesita una ruta del campo");
-    if (c.type !== "field_exists" && !value) bad("La verificación necesita un valor");
+    if (needsPath && !path) bad("This check needs a field path");
+    if (c.type !== "field_exists" && !value) bad("This check needs a value");
     return { type: c.type, ...(needsPath ? { path } : {}), ...(c.type !== "field_exists" ? { value } : {}) };
   });
   return { text, checks };
@@ -145,7 +145,7 @@ export async function saveSimulation(userId: string, projectId: string, input: {
   const turns = (input.turns as unknown[]).map(parseTurn);
   if (typeof input.id === "string") {
     const [row] = await db().update(simulation).set({ name, turns }).where(and(eq(simulation.id, input.id), eq(simulation.projectId, projectId))).returning();
-    return row ?? bad("Simulación no encontrada");
+    return row ?? bad("Simulation not found");
   }
   const [row] = await db().insert(simulation).values({ projectId, name, turns }).returning();
   return row!;
@@ -165,15 +165,15 @@ export async function startBatch(
   await projectAccess(userId, projectId);
   const ids = Array.isArray(input.simulationIds) ? [...new Set(input.simulationIds.map(String))] : [];
   const reps = Math.min(20, Math.max(1, Math.floor(Number(input.repetitions) || 1)));
-  if (!ids.length) bad("Elige al menos una simulación");
-  if (ids.length * reps > 50) bad("Un lote admite como máximo 50 corridas");
+  if (!ids.length) bad("Pick at least one simulation");
+  if (ids.length * reps > 50) bad("A batch allows at most 50 runs");
   const sims = await db().select().from(simulation).where(and(eq(simulation.projectId, projectId), inArray(simulation.id, ids)));
-  if (sims.length !== ids.length) bad("Simulación no encontrada");
+  if (sims.length !== ids.length) bad("Simulation not found");
   const [env] = await db().select().from(environment).where(and(eq(environment.id, String(input.environmentId)), eq(environment.projectId, projectId)));
-  if (!env) return bad("Elige un ambiente");
-  if (env.isProduction && input.confirmProduction !== true) return bad("Este ambiente es de producción: confirma para correr");
+  if (!env) return bad("Pick an environment");
+  if (env.isProduction && input.confirmProduction !== true) return bad("This is a production environment: confirm to run");
   const [ag] = await db().select().from(agent).where(eq(agent.projectId, projectId));
-  if (!ag) return bad("Configura el agente primero");
+  if (!ag) return bad("Configure the agent first");
   const cfg: AgentCfg = { method: ag.method, url: ag.url, headers: ag.headers, body: ag.body, replyPath: ag.replyPath, timeoutMs: ag.timeoutMs };
   const batchId = randomUUID();
   const rows = sims.flatMap((sim) =>
@@ -209,7 +209,7 @@ export async function cancelBatch(userId: string, projectId: string, batchId: st
 
 export async function cancelRun(userId: string, runId: string) {
   const [r] = await db().select({ projectId: run.projectId }).from(run).where(eq(run.id, runId));
-  if (!r) throw new ForbiddenError("Corrida no encontrada");
+  if (!r) throw new ForbiddenError("Run not found");
   await projectAccess(userId, r.projectId);
   await db().update(run).set({ status: "canceled", finishedAt: new Date() }).where(and(eq(run.id, runId), inArray(run.status, ["queued", "running"])));
   await settle(runId);
@@ -217,7 +217,7 @@ export async function cancelRun(userId: string, runId: string) {
 
 export async function startRun(userId: string, simulationId: string, input: { environmentId?: unknown; confirmProduction?: unknown }) {
   const [sim] = await db().select().from(simulation).where(eq(simulation.id, simulationId));
-  if (!sim) throw new ForbiddenError("Simulación no encontrada");
+  if (!sim) throw new ForbiddenError("Simulation not found");
   const { runs } = await startBatch(userId, sim.projectId, { ...input, simulationIds: [sim.id] });
   return runs[0]!;
 }
@@ -231,7 +231,7 @@ export async function listRuns(userId: string, projectId: string) {
 
 export async function getRun(userId: string, runId: string) {
   const [r] = await db().select().from(run).where(eq(run.id, runId));
-  if (!r) throw new ForbiddenError("Corrida no encontrada");
+  if (!r) throw new ForbiddenError("Run not found");
   await projectAccess(userId, r.projectId);
   const done = await db().select().from(runTurn).where(eq(runTurn.runId, runId)).orderBy(runTurn.idx);
   const { agent: _snapshot, ...rest } = r;
@@ -242,7 +242,7 @@ export async function getRun(userId: string, runId: string) {
 export async function seedDemo(userId: string, projectId: string) {
   await projectAccess(userId, projectId);
   const token = process.env.DEMO_AGENT_TOKEN;
-  if (!token) return bad("El agente demo no está configurado en este servidor");
+  if (!token) return bad("The demo agent is not configured on this server");
   const base = process.env.BETTER_AUTH_URL ?? `https://${process.env.VERCEL_URL}`;
   await saveEnvironment(userId, projectId, { name: "demo", variables: { AGENT_URL: `${base}/demo-agent` }, secrets: { AGENT_TOKEN: token } });
   await saveAgent(userId, projectId, {
@@ -250,14 +250,14 @@ export async function seedDemo(userId: string, projectId: string) {
     headers: { "Content-Type": "application/json", Authorization: "Bearer {{env.AGENT_TOKEN}}" },
     body: { customer_id: "{{run.customer_id}}", message: "{{turn.text}}" },
   });
-  const existing = (await listSimulations(userId, projectId)).find((s) => s.name === "Compra básica");
+  const existing = (await listSimulations(userId, projectId)).find((s) => s.name === "Basic purchase");
   if (!existing)
     await saveSimulation(userId, projectId, {
-      name: "Compra básica",
+      name: "Basic purchase",
       turns: [
-        { text: "Hola, busco un auto familiar", checks: [] },
-        { text: "¿Qué te dije que buscaba?", checks: [{ type: "contains", value: "familiar" }] },
-        { text: "Quiero ver el precio", checks: [] },
+        { text: "Hi, I am looking for a family car", checks: [] },
+        { text: "What did I say I was looking for?", checks: [{ type: "contains", value: "family" }] },
+        { text: "I want to see the price", checks: [] },
       ],
     });
 }

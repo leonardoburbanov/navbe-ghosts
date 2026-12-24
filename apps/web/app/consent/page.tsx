@@ -16,19 +16,19 @@ function Consent() {
   const redirect = q.get("redirect_uri") ?? "";
   async function answer(accept: boolean) {
     const res = await authClient.oauth2.consent({ accept });
-    if (res.error) setError(res.error.message ?? "No se pudo responder");
+    if (res.error) setError(res.error.message ?? "Could not send your answer");
   }
   return (
     <main>
       <Ghost mood="neutral" size={56} label="Navbe Ghost" />
-      <h1>¿Dar acceso a tu cuenta?</h1>
+      <h1>Grant access to your account?</h1>
       <section>
-        <p>Una aplicación pide usar Navbe Ghost en tu nombre: ver tus proyectos, editar simulaciones y correrlas.</p>
-        <p>Cliente: <code>{clientId.startsWith("http") ? host(clientId) : clientId}</code></p>
-        <p>Volverá a: <code>{host(redirect)}</code></p>
-        <p>Permisos: <code>{q.get("scope") ?? ""}</code></p>
-        <button className="primary" onClick={() => answer(true)}>Permitir</button>{" "}
-        <button onClick={() => answer(false)}>Denegar</button>
+        <p>An application asks to use Navbe Ghost on your behalf: see your projects, edit simulations and run them.</p>
+        <p>Client: <code>{clientId.startsWith("http") ? host(clientId) : clientId}</code></p>
+        <p>Returns to: <code>{host(redirect)}</code></p>
+        <p>Scopes: <code>{q.get("scope") ?? ""}</code></p>
+        <button className="primary" onClick={() => answer(true)}>Allow</button>{" "}
+        <button onClick={() => answer(false)}>Deny</button>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
     </main>

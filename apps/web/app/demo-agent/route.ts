@@ -4,8 +4,8 @@ import { asc, eq } from "drizzle-orm";
 // A tiny sales agent used to try the product. Replies via OpenRouter when a key is set,
 // otherwise with fixed rules. Remembers the conversation by customer_id.
 const SYSTEM =
-  "Eres Valeria, vendedora de una agencia ficticia de autos. Responde en español, en máximo 2 frases. " +
-  "Recuerda lo que el cliente te dijo antes. Si pregunta por precios inventa cifras razonables en dólares.";
+  "You are Valerie, a salesperson at a fictional car dealership. Answer in the customer's language, in at most 2 sentences. " +
+  "Remember what the customer told you before. If asked about prices, make up reasonable figures in dollars.";
 
 export async function POST(req: Request) {
   const token = process.env.DEMO_AGENT_TOKEN;
@@ -35,10 +35,10 @@ export async function POST(req: Request) {
   } else {
     // ponytail: rule-based fallback so the demo works without a model key.
     const firstUser = history.find((m) => m.role === "user")?.content;
-    reply = /qu[eé] te dije|recuerdas/i.test(message) && firstUser ? `Me dijiste: "${firstUser}".`
-      : /precio|cu[aá]nto|cuesta/i.test(message) ? "Ese modelo parte desde 24.900 dólares."
-      : history.length === 0 ? "¡Hola! Soy Valeria. ¿Qué tipo de auto buscas?"
-      : "Claro, cuéntame más sobre lo que necesitas.";
+    reply = /what did i (say|tell)|remember|te dije|recuerdas/i.test(message) && firstUser ? `You told me: "${firstUser}".`
+      : /price|how much|cost|precio|cu[aá]nto|cuesta/i.test(message) ? "That model starts at 24,900 dollars."
+      : history.length === 0 ? "Hi! I am Valerie. What kind of car are you looking for?"
+      : "Sure, tell me more about what you need.";
   }
   await db().insert(demoMessage).values({ customerId: customer_id, role: "assistant", content: reply });
   return Response.json({ reply, turn: history.length / 2 + 1 });

@@ -74,7 +74,7 @@ test("checks read text, fields and wildcard lists", () => {
     { type: "field_equals", path: "flag", value: "buy" }, { type: "list_contains", path: "tool_executions[*].tool", value: "retrieve_products" },
   ], "hola mundo", body), []);
   assert.deepEqual(runChecks([{ type: "field_equals", path: "flag", value: "none" }, { type: "list_contains", path: "tool_executions[*].tool", value: "zzz" }], "", body), [
-    'flag no es igual a "none"', 'tool_executions[*].tool no incluye "zzz"',
+    'flag is not equal to "none"', 'tool_executions[*].tool does not include "zzz"',
   ]);
 });
 
@@ -105,7 +105,7 @@ test("20 parallel runs keep their own customer id and a seeded failure lands on 
   for (const r of runs.slice(0, 3)) {
     const full = await getRun(u, r.id);
     assert.deepEqual(full.done.map((t) => t.status), ["ok", "failed", "ok"]);
-    assert.deepEqual(full.done[1]!.failures, ['flag no es igual a "buy"']);
+    assert.deepEqual(full.done[1]!.failures, ['flag is not equal to "buy"']);
   }
   assert.equal(seen.filter((s) => s.endsWith("|hola")).length, 20);
 
@@ -133,12 +133,12 @@ test("20 parallel runs keep their own customer id and a seeded failure lands on 
   assert.ok(sent < 10, `sent ${sent} of 10`);
 
   // Schedules: validation, one batch per execution (redeliveries are ignored), run now, and a disabled one does not fire.
-  assert.throws(() => parseCron("* * * * *"), /15 minutos/);
-  assert.throws(() => parseCron("0 9 1 * 1"), /a la vez/);
-  assert.throws(() => parseCron("0 9 * * MON"), /Cron inválido/);
+  assert.throws(() => parseCron("* * * * *"), /15 minutes/);
+  assert.throws(() => parseCron("0 9 1 * 1"), /both be set/);
+  assert.throws(() => parseCron("0 9 * * MON"), /Invalid cron/);
   const sch = await saveSchedule(u, pid, { name: "nightly", simulationIds: [sim.id], environmentId: env!.id, repetitions: 2, cron: "0 3 * * *", timezone: "America/Bogota" });
-  await assert.rejects(saveSchedule(u, pid, { name: "bad", simulationIds: [sim.id], environmentId: env!.id, cron: "0 3 * * *", timezone: "Nowhere/Land" }), /Zona horaria/);
-  await assert.rejects(saveSchedule(u, pid, { name: "nightly", simulationIds: [sim.id], environmentId: env!.id, cron: "0 4 * * *" }), /Ya existe/);
+  await assert.rejects(saveSchedule(u, pid, { name: "bad", simulationIds: [sim.id], environmentId: env!.id, cron: "0 3 * * *", timezone: "Nowhere/Land" }), /time zone/);
+  await assert.rejects(saveSchedule(u, pid, { name: "nightly", simulationIds: [sim.id], environmentId: env!.id, cron: "0 4 * * *" }), /already exists/);
   const first = await fireSchedule(sch.id, "exec-1");
   assert.ok(first);
   assert.equal(await fireSchedule(sch.id, "exec-1"), null);
